@@ -569,7 +569,18 @@ with tab_export:
                 use_container_width=True
             )
         with col2:
-            map_html = opt_map.get_root().render().encode("utf-8")
+            raw_html = opt_map.get_root().render()
+            print_css = """
+            <style>
+            @media print {
+                @page { size: landscape; margin: 0mm; }
+                body, html { margin: 0; padding: 0; width: 100%; height: 100%; -webkit-print-color-adjust: exact; }
+                .folium-map, .leaflet-container { width: 100vw !important; height: 100vh !important; border: none !important; }
+                .leaflet-control-container { display: none !important; }
+            }
+            </style>
+            """
+            map_html = raw_html.replace("</head>", f"{print_css}</head>").encode("utf-8")
             st.download_button(
                 label="Download Map (HTML)",
                 data=map_html,
