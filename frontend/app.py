@@ -130,7 +130,8 @@ def detect_countries(data: DeliveryData) -> list[str]:
     """Extract unique country values from loaded data."""
     seen: set[str] = set()
     result: list[str] = []
-    for c in data.countries:
+    countries = getattr(data, "countries", [])
+    for c in countries:
         if c and c.strip() and c.strip() not in seen:
             seen.add(c.strip())
             result.append(c.strip())
@@ -143,7 +144,8 @@ def filter_by_country(data: DeliveryData, country: str | None) -> list[int]:
         return list(range(len(data.ids)))
 
     indices = []
-    for idx, c in enumerate(data.countries):
+    countries = getattr(data, "countries", [])
+    for idx, c in enumerate(countries):
         if c and c.strip().lower() == country.lower():
             indices.append(idx)
     return indices
@@ -221,8 +223,9 @@ filtered_ids = [full_data.ids[i] for i in valid_indices]
 filtered_locations = [full_data.locations[i] for i in valid_indices]
 filtered_demands = [full_data.demands[i] for i in valid_indices]
 filtered_addresses = [full_data.addresses[i] for i in valid_indices]
+countries_list = getattr(full_data, "countries", [])
 filtered_countries = [
-    full_data.countries[i] if i < len(full_data.countries) else None
+    countries_list[i] if i < len(countries_list) else None
     for i in valid_indices
 ]
 
