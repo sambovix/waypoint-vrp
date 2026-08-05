@@ -1,5 +1,6 @@
 import sys
 from pathlib import Path
+import importlib
 
 sys.path.append(str(Path(__file__).parent.parent))
 
@@ -8,7 +9,12 @@ import pandas as pd
 import streamlit as st
 from streamlit_folium import st_folium
 
+import backend.data_loader
+importlib.reload(backend.data_loader)
 from backend.data_loader import load_csv, DataLoadError, DeliveryData
+
+import backend.solver
+importlib.reload(backend.solver)
 from backend.solver import solve_vrp, compute_naive_distance, VRPSolverError
 
 ROUTE_COLORS = [
@@ -240,13 +246,17 @@ depot_idx = st.sidebar.selectbox(
 )
 
 available_dest = [i for i in range(len(filtered_ids)) if i != depot_idx]
-selected_dest = st.sidebar.multiselect(
-    "Delivery stops (leave empty for all)",
-    options=available_dest,
-    default=[],
-    format_func=lambda i: f"{filtered_addresses[i] or filtered_ids[i]} ({filtered_demands[i]}u)",
-    placeholder="Select specific stops..."
-)
+
+with st.sidebar.expander("📍 Customize Delivery Stops", expanded=False):
+    st.markdown("<small>If left empty, all stops in the region will be used.</small>", unsafe_allow_html=True)
+    selected_dest = st.multiselect(
+        "Select specific stops to include",
+        options=available_dest,
+        default=[],
+        format_func=lambda i: f"{filtered_addresses[i] or filtered_ids[i]} ({filtered_demands[i]}u)",
+        placeholder="Select specific stops...",
+        label_visibility="collapsed"
+    )
 
 if not selected_dest:
     selected_dest = available_dest
@@ -267,15 +277,20 @@ rec_vehicles, rec_capacity = recommend_fleet(total_demand, total_stops)
 # --- Fleet Configuration ---
 st.sidebar.header("4. Fleet Configuration")
 
-num_vehicles = st.sidebar.number_input(
-    "Fleet size (vehicles)", min_value=1, max_value=20, value=rec_vehicles
-)
-vehicle_capacity = st.sidebar.number_input(
-    "Vehicle capacity (units)", min_value=1, max_value=1000, value=rec_capacity
-)
-time_limit = st.sidebar.slider(
-    "Solver time budget (seconds)", min_value=5, max_value=60, value=15
-)
+with st.sidebar.form("fleet_config_form"):
+    num_vehicles = st.number_input(
+        "Fleet size (vehicles)", min_value=1, max_value=20, value=rec_vehicles
+    )
+    vehicle_capacity = st.number_input(
+        "Vehicle capacity (units)", min_value=1, max_value=1000, value=rec_capacity
+    )
+    time_limit = st.slider(
+        "Solver time budget (seconds)", min_value=5, max_value=60, value=15
+    )
+    
+    solve_button = st.form_submit_button(
+        "Optimize Routes", type="primary", use_container_width=True
+    )
 
 total_fleet_capacity = num_vehicles * vehicle_capacity
 
@@ -299,11 +314,6 @@ if total_demand > total_fleet_capacity:
         f"Fleet capacity ({total_fleet_capacity}u) is below total demand ({total_demand}u). "
         "Some stops may be left unassigned."
     )
-
-# --- Solve Button ---
-solve_button = st.sidebar.button(
-    "Optimize Routes", type="primary", use_container_width=True
-)
 
 if not solve_button:
     st.info("Configure parameters in the sidebar, then click Optimize Routes.")
@@ -438,7 +448,7 @@ with tab_opt:
                 fillOpacity=0.9
             ).add_to(opt_map)
 
-    st_folium(opt_map, width=1200, height=580, key="opt_map")
+    st_folium(opt_map, width=1200, height=580, key="opt_map", returned_objects=[])
 
 with tab_naive:
     naive_map = folium.Map(
@@ -481,7 +491,7 @@ with tab_naive:
             fillOpacity=0.7
         ).add_to(naive_map)
 
-    st_folium(naive_map, width=1200, height=580, key="naive_map")
+    st_folium(naive_map, width=1200, height=580, key="naive_map", returned_objects=[])
 
 with tab_details:
     st.markdown("### Vehicle Itineraries")
