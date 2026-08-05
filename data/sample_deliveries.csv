@@ -1,0 +1,21 @@
+id,latitude,longitude,demand,address
+depot,36.7538,3.0588,0,Place des Martyrs - Alger Centre
+D01,36.7650,3.0470,12,Bab El Oued
+D02,36.7430,3.0730,8,Belouizdad
+D03,36.7270,3.0850,15,Hussein Dey
+D04,36.7190,3.1050,10,Kouba
+D05,36.7350,3.0150,7,Bouzareah
+D06,36.7480,3.0420,20,Casbah
+D07,36.7600,3.0680,5,Rais Hamidou
+D08,36.7140,3.1270,18,El Harrach
+D09,36.6920,3.1730,9,Dar El Beida
+D10,36.7310,3.0950,14,El Mouradia
+D11,36.7240,3.0480,11,Hydra
+D12,36.7100,3.0320,6,Ben Aknoun
+D13,36.7060,3.0580,22,Bir Mourad Rais
+D14,36.7380,3.1120,16,Bachdjerrah
+D15,36.6830,3.0900,13,Birtouta
+D16,36.7560,3.0310,4,Oued Koriche
+D17,36.7700,3.0580,17,Bologhine
+D18,36.6970,3.0720,8,Birkhadem
+D19,36.7150,3.0130,19,Dely Ibrahim
