@@ -1,32 +1,41 @@
-id,latitude,longitude,demand,address
-depot,48.8566,2.3522,0,Paris Hub - France
-D01,51.5074,-0.1278,12,London - UK
-D02,40.7128,-74.0060,18,New York - USA
-D03,35.6762,139.6503,15,Tokyo - Japan
-D04,30.0444,31.2357,10,Cairo - Egypt
-D05,-33.8688,151.2093,8,Sydney - Australia
-D06,-22.9068,-43.1729,14,Rio de Janeiro - Brazil
-D07,19.4326,-99.1332,11,Mexico City - Mexico
-D08,37.7749,-122.4194,9,San Francisco - USA
-D09,55.7558,37.6173,13,Moscow - Russia
-D10,39.9042,116.4074,20,Beijing - China
-D11,19.0760,72.8777,16,Mumbai - India
-D12,25.2048,55.2708,12,Dubai - UAE
-D13,-33.9249,18.4241,10,Cape Town - South Africa
-D14,52.5200,13.4050,7,Berlin - Germany
-D15,41.9028,12.4964,8,Rome - Italy
-D16,40.4168,-3.7038,9,Madrid - Spain
-D17,45.5017,-73.5673,11,Montreal - Canada
-D18,1.3521,103.8198,15,Singapore
-D19,-6.2088,106.8456,17,Jakarta - Indonesia
-D20,-34.6037,-58.3816,14,Buenos Aires - Argentina
-D21,37.5665,126.9780,13,Seoul - South Korea
-D22,13.7563,100.5018,10,Bangkok - Thailand
-D23,34.0522,-118.2437,16,Los Angeles - USA
-D24,47.3769,8.5417,6,Zurich - Switzerland
-D25,59.3293,18.0686,8,Stockholm - Sweden
-D26,38.7223,-9.1393,7,Lisbon - Portugal
-D27,31.2304,121.4737,19,Shanghai - China
-D28,-1.2921,36.8219,12,Nairobi - Kenya
-D29,36.7538,3.0588,14,Algiers - Algeria
-D30,41.0082,28.9784,15,Istanbul - Turkey
+id,latitude,longitude,demand,address,country
+depot,36.7538,3.0588,0,Place des Martyrs - Alger Centre,Algeria
+D01,36.7650,3.0470,12,Bab El Oued,Algeria
+D02,36.7430,3.0730,8,Belouizdad,Algeria
+D03,36.7270,3.0850,15,Hussein Dey,Algeria
+D04,36.7190,3.1050,10,Kouba,Algeria
+D05,36.7350,3.0150,7,Bouzareah,Algeria
+D06,36.7480,3.0420,20,Casbah,Algeria
+D07,36.7600,3.0680,5,Rais Hamidou,Algeria
+D08,36.7140,3.1270,18,El Harrach,Algeria
+D09,36.6920,3.1730,9,Dar El Beida,Algeria
+D10,36.7310,3.0950,14,El Mouradia,Algeria
+D11,36.7240,3.0480,11,Hydra,Algeria
+D12,36.7100,3.0320,6,Ben Aknoun,Algeria
+D13,36.7060,3.0580,22,Bir Mourad Rais,Algeria
+D14,36.7380,3.1120,16,Bachdjerrah,Algeria
+D15,36.6830,3.0900,13,Birtouta,Algeria
+D16,36.7560,3.0310,4,Oued Koriche,Algeria
+D17,36.7700,3.0580,17,Bologhine,Algeria
+D18,36.6970,3.0720,8,Birkhadem,Algeria
+D19,36.7150,3.0130,19,Dely Ibrahim,Algeria
+PAR_00,48.8566,2.3522,0,Paris Hub,France
+PAR_01,48.8606,2.3376,12,Louvre Museum - Paris,France
+PAR_02,48.8584,2.2945,18,Eiffel Tower - Paris,France
+PAR_03,48.8738,2.2950,15,Arc de Triomphe - Paris,France
+PAR_04,48.8867,2.3431,10,Montmartre - Paris,France
+PAR_05,48.8462,2.3372,8,Jardin du Luxembourg - Paris,France
+NYC_00,40.7128,-74.0060,0,New York Hub,USA
+NYC_01,40.7580,-73.9855,14,Times Square - New York,USA
+NYC_02,40.7829,-73.9654,16,Central Park - New York,USA
+NYC_03,40.7484,-73.9857,20,Empire State Building - New York,USA
+NYC_04,40.7061,-73.9969,11,Brooklyn Bridge - New York,USA
+TYO_00,35.6762,139.6503,0,Tokyo Hub,Japan
+TYO_01,35.6586,139.7454,12,Tokyo Tower - Tokyo,Japan
+TYO_02,35.6938,139.7034,15,Shinjuku - Tokyo,Japan
+TYO_03,35.7101,139.8107,18,Skytree - Tokyo,Japan
+LON_00,51.5074,-0.1278,0,London Hub,UK
+LON_01,51.5007,-0.1246,14,Big Ben - London,UK
+LON_02,51.5081,-0.0759,12,Tower of London,UK
+BER_00,52.5200,13.4050,0,Berlin Hub,Germany
+BER_01,52.5163,13.3777,15,Brandenburg Gate - Berlin,Germany

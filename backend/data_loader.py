@@ -28,6 +28,7 @@ class DeliveryData:
     locations: List[Tuple[float, float]]
     demands: List[int]
     addresses: List[Optional[str]] = field(default_factory=list)
+    countries: List[Optional[str]] = field(default_factory=list)
 
 
 def load_csv(file_content: bytes, filename: str = "upload.csv") -> DeliveryData:
@@ -64,6 +65,7 @@ def load_csv(file_content: bytes, filename: str = "upload.csv") -> DeliveryData:
     locations: List[Tuple[float, float]] = []
     demands: List[int] = []
     addresses: List[Optional[str]] = []
+    countries: List[Optional[str]] = []
 
     geocoder: Optional[Nominatim] = None
 
@@ -96,8 +98,15 @@ def load_csv(file_content: bytes, filename: str = "upload.csv") -> DeliveryData:
         locations.append((lat, lon))
         demands.append(demand)
         addresses.append(clean.get(ADDRESS_COLUMN))
+        countries.append(clean.get("country"))
 
-    return DeliveryData(ids=ids, locations=locations, demands=demands, addresses=addresses)
+    return DeliveryData(
+        ids=ids,
+        locations=locations,
+        demands=demands,
+        addresses=addresses,
+        countries=countries
+    )
 
 
 def _validate_columns(columns: set, filename: str) -> None:

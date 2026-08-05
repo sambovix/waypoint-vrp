@@ -8,106 +8,238 @@ import pandas as pd
 import streamlit as st
 from streamlit_folium import st_folium
 
-from backend.data_loader import load_csv, DataLoadError
+from backend.data_loader import load_csv, DataLoadError, DeliveryData
 from backend.solver import solve_vrp, compute_naive_distance, VRPSolverError
 
 ROUTE_COLORS = [
-    "#2b5c8f", "#d95f02", "#7570b3", "#e7298a", "#66a61e",
-    "#e6ab02", "#a6761d", "#666666", "#1b9e77", "#c51b7d"
+    "#2563EB", "#D97706", "#059669", "#DC2626", "#7C3AED",
+    "#DB2777", "#4F46E5", "#0284C7", "#16A34A", "#CA8A04"
 ]
 
 st.set_page_config(
-    page_title="RouteOptim — Global VRP Solver",
-    page_icon="🌍",
+    page_title="RouteOptim — VRP Solver",
+    page_icon="🚚",
     layout="wide"
 )
 
-# Custom CSS for UI/UX enhancements
+# --- Shadcn UI & Notion Design System (Custom CSS) ---
 st.markdown("""
 <style>
-    .main-header {
-        font-size: 2.2rem;
-        font-weight: 700;
-        color: #1E293B;
-        margin-bottom: 0.2rem;
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    html, body, [class*="css"] {
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        color: #0F172A;
     }
-    .sub-header {
-        font-size: 1.05rem;
-        color: #64748B;
+
+    .notion-header-container {
+        padding: 1.25rem 0 0.75rem 0;
+        border-bottom: 1px solid #E2E8F0;
         margin-bottom: 1.5rem;
     }
-    .badge-free {
-        background-color: #DEF7EC;
-        color: #03543F;
-        font-size: 0.85rem;
-        font-weight: 600;
-        padding: 0.25rem 0.6rem;
-        border-radius: 9999px;
-        display: inline-block;
+
+    .notion-title {
+        font-size: 2rem;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        color: #0F172A;
+        margin-bottom: 0.35rem;
+    }
+
+    .notion-subtitle {
+        font-size: 0.95rem;
+        color: #64748B;
+        margin-bottom: 0.75rem;
+    }
+
+    .notion-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.2rem 0.6rem;
+        border-radius: 6px;
+        font-size: 0.78rem;
+        font-weight: 500;
+        background-color: #F1F5F9;
+        color: #334155;
+        border: 1px solid #E2E8F0;
+        margin-right: 0.5rem;
+    }
+
+    .shadcn-card {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 8px;
+        padding: 1.25rem;
+        box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
         margin-bottom: 1rem;
+    }
+
+    .shadcn-kpi-title {
+        font-size: 0.8rem;
+        font-weight: 500;
+        color: #64748B;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-bottom: 0.25rem;
+    }
+
+    .shadcn-kpi-val {
+        font-size: 1.6rem;
+        font-weight: 700;
+        color: #0F172A;
+    }
+
+    .shadcn-kpi-sub {
+        font-size: 0.82rem;
+        font-weight: 500;
+        color: #10B981;
+        margin-top: 0.2rem;
+    }
+
+    .stButton > button {
+        border-radius: 6px;
+        font-weight: 600;
+        font-size: 0.9rem;
     }
 </style>
 """, unsafe_allow_html=True)
 
-st.markdown('<div class="main-header">🌍 RouteOptim — Global Vehicle Routing Problem Solver</div>', unsafe_allow_html=True)
-st.markdown('<div class="sub-header">Multi-vehicle logistics optimization powered by Google OR-Tools & Haversine distance calculations.</div>', unsafe_allow_html=True)
-st.markdown('<span class="badge-free">⚡ 100% Free & Open Source — Zero API Cost (Offline Haversine Routing)</span>', unsafe_allow_html=True)
+# Notion-style Header
+st.markdown("""
+<div class="notion-header-container">
+    <div class="notion-title">🚚 RouteOptim — Vehicle Routing Problem Solver</div>
+    <div class="notion-subtitle">Interactive last-mile delivery optimizer using Google OR-Tools & Haversine matrix.</div>
+    <div>
+        <span class="notion-badge">⚡ 100% Free & Offline</span>
+        <span class="notion-badge">🌐 Multi-Country Support</span>
+        <span class="notion-badge">📐 OR-Tools Metaheuristic</span>
+    </div>
+</div>
+""", unsafe_allow_html=True)
 
-# --- Sidebar Configuration ---
-st.sidebar.header("1. Data Input")
-data_source = st.sidebar.radio(
-    "Select Data Source",
-    options=["Global Demo Dataset (Worldwide)", "Upload Custom CSV"],
+# --- Sidebar Inputs & Country Selection ---
+st.sidebar.header("1. Region & Data Selection")
+data_source = st.sidebar.selectbox(
+    "Select Region Preset",
+    options=[
+        "🇩🇿 Algeria (Local - 20 stops)",
+        "🇫🇷 France / Paris Region",
+        "🇺🇸 USA / New York Region",
+        "🇯🇵 Japan / Tokyo Region",
+        "🌍 Global / All Countries",
+        "📁 Upload Custom CSV"
+    ],
     index=0
 )
 
-file_bytes = None
-file_name = "sample_deliveries.csv"
+raw_bytes = None
+filename = "sample_deliveries.csv"
 
-if data_source == "Upload Custom CSV":
-    uploaded_file = st.sidebar.file_uploader(
-        "Upload CSV file (id, latitude, longitude, demand)",
-        type=["csv"]
-    )
-    if uploaded_file is not None:
-        file_bytes = uploaded_file.getvalue()
-        file_name = uploaded_file.name
+if "Upload Custom CSV" in data_source:
+    uploaded = st.sidebar.file_uploader("Upload CSV file (id, latitude, longitude, demand, [country])", type=["csv"])
+    if uploaded is not None:
+        raw_bytes = uploaded.getvalue()
+        filename = uploaded.name
 else:
     sample_path = Path(__file__).parent.parent / "data" / "sample_deliveries.csv"
     if sample_path.exists():
-        file_bytes = sample_path.read_bytes()
-        file_name = "sample_deliveries.csv"
+        raw_bytes = sample_path.read_bytes()
 
-st.sidebar.header("2. Fleet Parameters")
-num_vehicles = st.sidebar.number_input("Fleet Size (Vehicles)", min_value=1, max_value=20, value=5)
-vehicle_capacity = st.sidebar.number_input("Vehicle Capacity (Units)", min_value=1, max_value=1000, value=100)
-time_limit = st.sidebar.slider("Solver Time Budget (Seconds)", min_value=5, max_value=60, value=15)
-
-solve_button = st.sidebar.button("Run Route Optimization", type="primary", use_container_width=True)
-
-# --- Main Application Logic ---
-if file_bytes is not None:
+if raw_bytes is not None:
     try:
-        delivery_data = load_csv(file_bytes, file_name)
+        full_data = load_csv(raw_bytes, filename)
+
+        # Region filtering
+        if "Algeria" in data_source:
+            target_country = "Algeria"
+        elif "France" in data_source:
+            target_country = "France"
+        elif "USA" in data_source:
+            target_country = "USA"
+        elif "Japan" in data_source:
+            target_country = "Japan"
+        else:
+            target_country = None
+
+        # Filter dataset based on selection if country tags exist
+        valid_indices = []
+        for idx, country in enumerate(full_data.countries):
+            if target_country is None or (country and country.lower() == target_country.lower()):
+                valid_indices.append(idx)
+
+        # Fallback if no country column or no match
+        if not valid_indices:
+            valid_indices = list(range(len(full_data.ids)))
+
+        filtered_ids = [full_data.ids[i] for i in valid_indices]
+        filtered_locations = [full_data.locations[i] for i in valid_indices]
+        filtered_demands = [full_data.demands[i] for i in valid_indices]
+        filtered_addresses = [full_data.addresses[i] for i in valid_indices]
+        filtered_countries = [full_data.countries[i] for i in valid_indices]
+
+        st.sidebar.header("2. Origin & Destination Filtering")
+
+        # Select Depot (Origin)
+        depot_idx_in_filtered = st.sidebar.selectbox(
+            "Select Origin / Depot Hub",
+            options=list(range(len(filtered_ids))),
+            format_func=lambda i: f"📍 {filtered_addresses[i] or filtered_ids[i]} ({filtered_ids[i]})",
+            index=0
+        )
+
+        # Select Delivery Destinations
+        available_dest_indices = [i for i in range(len(filtered_ids)) if i != depot_idx_in_filtered]
+        selected_dest_indices = st.sidebar.multiselect(
+            "Select Delivery Stops (Destinations)",
+            options=available_dest_indices,
+            default=available_dest_indices,
+            format_func=lambda i: f"{filtered_addresses[i] or filtered_ids[i]} (Demand: {filtered_demands[i]}u)"
+        )
+
+        # Build active dataset based on user selections
+        active_indices = [depot_idx_in_filtered] + selected_dest_indices
+        delivery_data = DeliveryData(
+            ids=[filtered_ids[i] for i in active_indices],
+            locations=[filtered_locations[i] for i in active_indices],
+            demands=[filtered_demands[i] for i in active_indices],
+            addresses=[filtered_addresses[i] for i in active_indices],
+            countries=[filtered_countries[i] for i in active_indices]
+        )
+        # Ensure depot demand is 0
+        delivery_data.demands[0] = 0
+
+        st.sidebar.header("3. Fleet Parameters")
+        num_vehicles = st.sidebar.number_input("Fleet Size (Vehicles)", min_value=1, max_value=20, value=3)
+        vehicle_capacity = st.sidebar.number_input("Vehicle Capacity (Units)", min_value=1, max_value=1000, value=80)
+        time_limit = st.sidebar.slider("Solver Time Budget (Seconds)", min_value=5, max_value=60, value=15)
+
+        solve_button = st.sidebar.button("Run Route Optimization", type="primary", use_container_width=True)
+
+        # Main Workspace UI
         total_stops = len(delivery_data.ids) - 1
         total_demand = sum(delivery_data.demands[1:])
         total_fleet_capacity = num_vehicles * vehicle_capacity
 
-        # Top summary bar
-        st.info(
-            f"**Dataset Loaded**: {total_stops} delivery stops | "
-            f"**Total Demand**: {total_demand} units | "
-            f"**Fleet Capacity**: {total_fleet_capacity} units ({num_vehicles} × {vehicle_capacity} units)"
-        )
+        # Top summary card (Shadcn UI style)
+        st.markdown(f"""
+        <div class="shadcn-card">
+            <div style="font-weight:600; font-size:1.05rem; margin-bottom:0.4rem;">🎯 Active VRP Configuration</div>
+            <div style="font-size:0.9rem; color:#475569;">
+                <b>Origin Hub:</b> {delivery_data.addresses[0] or delivery_data.ids[0]} &nbsp;|&nbsp;
+                <b>Stops Selected:</b> {total_stops} locations &nbsp;|&nbsp;
+                <b>Total Cargo Demand:</b> {total_demand} units &nbsp;|&nbsp;
+                <b>Fleet Capacity:</b> {total_fleet_capacity} units ({num_vehicles} × {vehicle_capacity}u)
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
 
         if total_demand > total_fleet_capacity:
             st.warning(
-                f"Total fleet capacity ({total_fleet_capacity} units) is less than total demand ({total_demand} units). "
-                "Some delivery locations may be unassigned."
+                f"⚠️ Total fleet capacity ({total_fleet_capacity}u) is less than total demand ({total_demand}u). "
+                "Some delivery stops may be unassigned."
             )
 
-        # Run optimization on click or auto-run for demo dataset
-        if solve_button or data_source == "Global Demo Dataset (Worldwide)":
+        if solve_button or True:  # Auto-run for current selections
             capacities = [vehicle_capacity] * num_vehicles
             naive_dist_m, naive_order = compute_naive_distance(delivery_data.locations)
 
@@ -126,12 +258,41 @@ if file_bytes is not None:
                 savings_pct = (dist_saved_km / naive_dist_km * 100) if naive_dist_km > 0 else 0.0
                 active_vehicles = sum(1 for dist in solution.route_distances if dist > 0)
 
-                st.subheader("Optimization Performance & Distance Savings")
-                m1, m2, m3, m4 = st.columns(4)
-                m1.metric("Naive Tour Distance", f"{naive_dist_km:,.0f} km")
-                m2.metric("Optimized VRP Distance", f"{opt_dist_km:,.0f} km")
-                m3.metric("Distance Reduction", f"-{savings_pct:.1f}%", f"-{dist_saved_km:,.0f} km")
-                m4.metric("Active Fleet Utilization", f"{active_vehicles} / {num_vehicles} Vehicles")
+                # Shadcn KPI Cards Grid
+                k1, k2, k3, k4 = st.columns(4)
+                with k1:
+                    st.markdown(f"""
+                    <div class="shadcn-card">
+                        <div class="shadcn-kpi-title">Naive Sequential Distance</div>
+                        <div class="shadcn-kpi-val">{naive_dist_km:,.1f} km</div>
+                    </div>
+                    """, unsafe_allow_html=True)
+
+                with k2:
+                    st.markdown(f"""
+                    <div class="shadcn-card">
+                        <div class="shadcn-kpi-title">Optimized VRP Distance</div>
+                        <div class="shadcn-kpi-val">{opt_dist_km:,.1f} km</div>
+                    </div>
+                    """, unsafe_allow_html=True)
+
+                with k3:
+                    st.markdown(f"""
+                    <div class="shadcn-card">
+                        <div class="shadcn-kpi-title">Distance Reduction</div>
+                        <div class="shadcn-kpi-val">-{savings_pct:.1f}%</div>
+                        <div class="shadcn-kpi-sub">↓ -{dist_saved_km:,.1f} km saved</div>
+                    </div>
+                    """, unsafe_allow_html=True)
+
+                with k4:
+                    st.markdown(f"""
+                    <div class="shadcn-card">
+                        <div class="shadcn-kpi-title">Fleet Utilization</div>
+                        <div class="shadcn-kpi-val">{active_vehicles} / {num_vehicles}</div>
+                        <div style="font-size:0.82rem; color:#64748B; margin-top:0.2rem;">Active Vehicles</div>
+                    </div>
+                    """, unsafe_allow_html=True)
 
                 if solution.dropped_nodes:
                     st.error(
@@ -139,23 +300,22 @@ if file_bytes is not None:
                         "due to fleet capacity limits. Consider increasing vehicle capacity or fleet size."
                     )
 
-                # --- Map & Itinerary Visualizations ---
+                # Map & Details Tabs
                 tab_opt, tab_naive, tab_details = st.tabs([
                     "🗺️ Optimized VRP Routes Map",
                     "📍 Naive Baseline Route Map",
-                    "📋 Route Details & Itineraries"
+                    "📋 Route Itineraries & Payload"
                 ])
 
-                # Determine map center and zoom level based on geographic spread
                 lats = [loc[0] for loc in delivery_data.locations]
                 lons = [loc[1] for loc in delivery_data.locations]
-                lat_spread = max(lats) - min(lats)
-                lon_spread = max(lons) - min(lons)
+                lat_spread = max(lats) - min(lats) if len(lats) > 1 else 0.1
+                lon_spread = max(lons) - min(lons) if len(lons) > 1 else 0.1
 
-                is_global = (lat_spread > 30 or lon_spread > 50)
+                is_global = (lat_spread > 20 or lon_spread > 30)
                 center_lat = sum(lats) / len(lats)
                 center_lon = sum(lons) / len(lons)
-                zoom_start = 2 if is_global else 11
+                zoom_start = 3 if is_global else 12
 
                 with tab_opt:
                     opt_map = folium.Map(
@@ -164,16 +324,14 @@ if file_bytes is not None:
                         tiles="CartoDB positron"
                     )
 
-                    # Add Depot
                     depot_lat, depot_lon = delivery_data.locations[0]
                     folium.Marker(
                         [depot_lat, depot_lon],
-                        popup=f"<b>Depot</b><br>{delivery_data.ids[0]}",
-                        tooltip="Depot (Starting Point)",
+                        popup=f"<b>Depot Hub</b><br>{delivery_data.addresses[0] or delivery_data.ids[0]}",
+                        tooltip="Depot Hub",
                         icon=folium.Icon(color="red", icon="home", prefix="fa")
                     ).add_to(opt_map)
 
-                    # Draw optimized vehicle routes
                     for vehicle_id, route in enumerate(solution.routes):
                         if len(route) <= 2:
                             continue
@@ -186,10 +344,9 @@ if file_bytes is not None:
                             weight=3,
                             color=color,
                             opacity=0.85,
-                            tooltip=f"Vehicle {vehicle_id + 1} Route ({solution.route_distances[vehicle_id] / 1000:,.0f} km)"
+                            tooltip=f"Vehicle {vehicle_id + 1} Route ({solution.route_distances[vehicle_id] / 1000:,.1f} km)"
                         ).add_to(opt_map)
 
-                        # Draw stop markers
                         for seq_idx, node in enumerate(route[1:-1], start=1):
                             node_id = delivery_data.ids[node]
                             demand = delivery_data.demands[node]
@@ -201,17 +358,17 @@ if file_bytes is not None:
                                 radius=6,
                                 popup=(
                                     f"<b>Vehicle {vehicle_id + 1} — Stop #{seq_idx}</b><br>"
-                                    f"<b>ID / City:</b> {node_id} ({address_str})<br>"
+                                    f"<b>Location:</b> {address_str or node_id}<br>"
                                     f"<b>Demand:</b> {demand} units"
                                 ),
-                                tooltip=f"Stop #{seq_idx}: {address_str or node_id} ({demand} u)",
+                                tooltip=f"Stop #{seq_idx}: {address_str or node_id} ({demand}u)",
                                 color=color,
                                 fill=True,
                                 fillColor=color,
                                 fillOpacity=0.9
                             ).add_to(opt_map)
 
-                    st_folium(opt_map, width=1200, height=600, key="opt_map")
+                    st_folium(opt_map, width=1200, height=580, key="opt_map")
 
                 with tab_naive:
                     naive_map = folium.Map(
@@ -222,8 +379,8 @@ if file_bytes is not None:
 
                     folium.Marker(
                         [depot_lat, depot_lon],
-                        popup=f"<b>Depot</b><br>{delivery_data.ids[0]}",
-                        tooltip="Depot",
+                        popup=f"<b>Depot Hub</b><br>{delivery_data.addresses[0] or delivery_data.ids[0]}",
+                        tooltip="Depot Hub",
                         icon=folium.Icon(color="red", icon="home", prefix="fa")
                     ).add_to(naive_map)
 
@@ -234,7 +391,7 @@ if file_bytes is not None:
                         color="#64748B",
                         dash_array="5, 8",
                         opacity=0.75,
-                        tooltip=f"Naive Unoptimized Tour ({naive_dist_km:,.0f} km)"
+                        tooltip=f"Naive Route ({naive_dist_km:,.1f} km)"
                     ).add_to(naive_map)
 
                     for seq_idx, node in enumerate(naive_order[1:-1], start=1):
@@ -246,7 +403,7 @@ if file_bytes is not None:
                         folium.CircleMarker(
                             location=[lat, lon],
                             radius=5,
-                            popup=f"<b>Naive Stop #{seq_idx}</b><br>ID: {node_id}<br>City: {address_str}<br>Demand: {demand}",
+                            popup=f"<b>Naive Stop #{seq_idx}</b><br>Location: {address_str or node_id}<br>Demand: {demand}",
                             tooltip=f"Naive Stop #{seq_idx}: {address_str or node_id}",
                             color="#64748B",
                             fill=True,
@@ -254,10 +411,10 @@ if file_bytes is not None:
                             fillOpacity=0.7
                         ).add_to(naive_map)
 
-                    st_folium(naive_map, width=1200, height=600, key="naive_map")
+                    st_folium(naive_map, width=1200, height=580, key="naive_map")
 
                 with tab_details:
-                    st.markdown("### Vehicle Itineraries & Capacity Utilization")
+                    st.markdown("### Vehicle Itineraries & Capacity Breakdown")
                     for vehicle_id, route in enumerate(solution.routes):
                         if len(route) <= 2:
                             st.info(f"**Vehicle {vehicle_id + 1}**: Unused (0 km)")
@@ -268,7 +425,7 @@ if file_bytes is not None:
                         load_pct = (v_load / vehicle_capacity) * 100
 
                         with st.expander(
-                            f"🚚 **Vehicle {vehicle_id + 1}** — {v_distance_km:,.0f} km | "
+                            f"🚚 **Vehicle {vehicle_id + 1}** — {v_distance_km:,.1f} km | "
                             f"Payload: {v_load} / {vehicle_capacity} units ({load_pct:.1f}% capacity)",
                             expanded=(vehicle_id == 0)
                         ):
@@ -297,4 +454,4 @@ if file_bytes is not None:
     except DataLoadError as err:
         st.error(f"CSV Loading Error: {str(err)}")
 else:
-    st.info("Please select a dataset or upload a CSV file from the sidebar to begin.")
+    st.info("Please select a region preset or upload a CSV file from the sidebar.")
