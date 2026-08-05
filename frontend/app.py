@@ -573,9 +573,18 @@ with tab_export:
             print_css = """
             <style>
             @media print {
-                @page { size: landscape; margin: 0mm; }
-                body, html { margin: 0; padding: 0; width: 100%; height: 100%; -webkit-print-color-adjust: exact; }
-                .folium-map, .leaflet-container { width: 100vw !important; height: 100vh !important; border: none !important; }
+                @page { size: landscape; margin: 0; }
+                body, html { 
+                    margin: 0 !important; padding: 0 !important; 
+                    width: 100vw !important; height: 100vh !important; 
+                    overflow: hidden !important; 
+                    -webkit-print-color-adjust: exact; 
+                }
+                .folium-map, .leaflet-container { 
+                    position: absolute !important; top: 0 !important; left: 0 !important; 
+                    width: 100vw !important; height: 100vh !important; 
+                    border: none !important; margin: 0 !important; padding: 0 !important; 
+                }
                 .leaflet-control-container { display: none !important; }
             }
             </style>
