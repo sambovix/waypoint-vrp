@@ -32,7 +32,7 @@ st.markdown(
 st.sidebar.header("1. Data Input")
 data_source = st.sidebar.radio(
     "Select Data Source",
-    options=["Demo Dataset (Algiers - 20 stops)", "Upload Custom CSV"],
+    options=["Demo Dataset (Algiers)", "Upload Custom CSV"],
     index=0
 )
 
@@ -54,8 +54,8 @@ else:
         file_name = "sample_deliveries.csv"
 
 st.sidebar.header("2. Fleet Parameters")
-num_vehicles = st.sidebar.number_input("Fleet Size (Vehicles)", min_value=1, max_value=20, value=3)
-vehicle_capacity = st.sidebar.number_input("Vehicle Capacity (Units)", min_value=1, max_value=1000, value=60)
+num_vehicles = st.sidebar.number_input("Fleet Size (Vehicles)", min_value=1, max_value=20, value=5)
+vehicle_capacity = st.sidebar.number_input("Vehicle Capacity (Units)", min_value=1, max_value=1000, value=100)
 time_limit = st.sidebar.slider("Solver Time Budget (Seconds)", min_value=5, max_value=60, value=15)
 
 solve_button = st.sidebar.button("Run Route Optimization", type="primary", use_container_width=True)
@@ -82,7 +82,7 @@ if file_bytes is not None:
             )
 
         # Run optimization on click or auto-run for demo dataset
-        if solve_button or data_source == "Demo Dataset (Algiers - 20 stops)":
+        if solve_button or data_source == "Demo Dataset (Algiers)":
             capacities = [vehicle_capacity] * num_vehicles
             naive_dist_m, naive_order = compute_naive_distance(delivery_data.locations)
 
