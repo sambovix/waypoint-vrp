@@ -102,8 +102,9 @@ def solve_vrp(
 
     # --- Allow dropping nodes if the problem is over-constrained --------------
     if allow_drops:
-        # High penalty discourages drops unless truly necessary
-        penalty = 100_000
+        # Scale penalty dynamically based on the largest distance in the matrix
+        max_dist = max(max(row) for row in data["distance_matrix"])
+        penalty = max(100_000, max_dist * 100)
         for node in range(1, len(data["distance_matrix"])):
             routing.AddDisjunction([manager.NodeToIndex(node)], penalty)
 

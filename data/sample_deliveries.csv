@@ -1,42 +1,32 @@
 id,latitude,longitude,demand,address
-depot,36.7538,3.0588,0,Place des Martyrs - Alger Centre
-D01,36.7650,3.0470,12,Bab El Oued
-D02,36.7430,3.0730,8,Belouizdad
-D03,36.7270,3.0850,15,Hussein Dey
-D04,36.7190,3.1050,10,Kouba
-D05,36.7350,3.0150,7,Bouzareah
-D06,36.7480,3.0420,20,Casbah
-D07,36.7600,3.0680,5,Rais Hamidou
-D08,36.7140,3.1270,18,El Harrach
-D09,36.6920,3.1730,9,Dar El Beida
-D10,36.7310,3.0950,14,El Mouradia
-D11,36.7240,3.0480,11,Hydra
-D12,36.7100,3.0320,6,Ben Aknoun
-D13,36.7060,3.0580,22,Bir Mourad Rais
-D14,36.7380,3.1120,16,Bachdjerrah
-D15,36.6830,3.0900,13,Birtouta
-D16,36.7560,3.0310,4,Oued Koriche
-D17,36.7700,3.0580,17,Bologhine
-D18,36.6970,3.0720,8,Birkhadem
-D19,36.7150,3.0130,19,Dely Ibrahim
-D20,36.7140,3.1810,12,Bab Ezzouar
-D21,36.7380,3.2030,10,Bordj El Kiffan
-D22,36.7910,3.2500,8,Bordj El Bahri
-D23,36.7930,3.2840,11,Ain Taya
-D24,36.7360,3.3050,15,Rouiba
-D25,36.7340,3.3440,14,Reghaia
-D26,36.6340,3.1070,6,Baraki
-D27,36.6490,3.1360,11,Les Eucalyptus
-D28,36.6710,3.0230,9,Saoula
-D29,36.6660,2.9810,7,Douera
-D30,36.6990,2.9730,12,Baba Hassen
-D31,36.7190,2.9870,10,El Achour
-D32,36.7130,3.0030,14,Draria
-D33,36.7330,2.9510,16,Ouled Fayet
-D34,36.7670,2.9640,13,Cheraga
-D35,36.8020,2.9180,9,Ain Benian
-D36,36.7640,2.8800,18,Sidi Fredj
-D37,36.7140,2.8460,20,Zeralda
-D38,36.6980,3.1530,13,Oued Smar
-D39,36.7460,3.1310,7,Bourouba
-D40,36.7000,3.0900,10,Gué de Constantine
+depot,48.8566,2.3522,0,Paris Hub - France
+D01,51.5074,-0.1278,12,London - UK
+D02,40.7128,-74.0060,18,New York - USA
+D03,35.6762,139.6503,15,Tokyo - Japan
+D04,30.0444,31.2357,10,Cairo - Egypt
+D05,-33.8688,151.2093,8,Sydney - Australia
+D06,-22.9068,-43.1729,14,Rio de Janeiro - Brazil
+D07,19.4326,-99.1332,11,Mexico City - Mexico
+D08,37.7749,-122.4194,9,San Francisco - USA
+D09,55.7558,37.6173,13,Moscow - Russia
+D10,39.9042,116.4074,20,Beijing - China
+D11,19.0760,72.8777,16,Mumbai - India
+D12,25.2048,55.2708,12,Dubai - UAE
+D13,-33.9249,18.4241,10,Cape Town - South Africa
+D14,52.5200,13.4050,7,Berlin - Germany
+D15,41.9028,12.4964,8,Rome - Italy
+D16,40.4168,-3.7038,9,Madrid - Spain
+D17,45.5017,-73.5673,11,Montreal - Canada
+D18,1.3521,103.8198,15,Singapore
+D19,-6.2088,106.8456,17,Jakarta - Indonesia
+D20,-34.6037,-58.3816,14,Buenos Aires - Argentina
+D21,37.5665,126.9780,13,Seoul - South Korea
+D22,13.7563,100.5018,10,Bangkok - Thailand
+D23,34.0522,-118.2437,16,Los Angeles - USA
+D24,47.3769,8.5417,6,Zurich - Switzerland
+D25,59.3293,18.0686,8,Stockholm - Sweden
+D26,38.7223,-9.1393,7,Lisbon - Portugal
+D27,31.2304,121.4737,19,Shanghai - China
+D28,-1.2921,36.8219,12,Nairobi - Kenya
+D29,36.7538,3.0588,14,Algiers - Algeria
+D30,41.0082,28.9784,15,Istanbul - Turkey

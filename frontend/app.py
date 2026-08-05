@@ -12,27 +12,52 @@ from backend.data_loader import load_csv, DataLoadError
 from backend.solver import solve_vrp, compute_naive_distance, VRPSolverError
 
 ROUTE_COLORS = [
-    "#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd",
-    "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22", "#17becf"
+    "#2b5c8f", "#d95f02", "#7570b3", "#e7298a", "#66a61e",
+    "#e6ab02", "#a6761d", "#666666", "#1b9e77", "#c51b7d"
 ]
 
 st.set_page_config(
-    page_title="RouteOptim — VRP Solver",
-    page_icon="🚚",
+    page_title="RouteOptim — Global VRP Solver",
+    page_icon="🌍",
     layout="wide"
 )
 
-st.title("🚚 RouteOptim — Vehicle Routing Problem Solver")
-st.markdown(
-    "Optimize last-mile delivery logistics by computing ideal multi-vehicle routes with Google OR-Tools "
-    "and comparing distance savings against naive sequential routing."
-)
+# Custom CSS for UI/UX enhancements
+st.markdown("""
+<style>
+    .main-header {
+        font-size: 2.2rem;
+        font-weight: 700;
+        color: #1E293B;
+        margin-bottom: 0.2rem;
+    }
+    .sub-header {
+        font-size: 1.05rem;
+        color: #64748B;
+        margin-bottom: 1.5rem;
+    }
+    .badge-free {
+        background-color: #DEF7EC;
+        color: #03543F;
+        font-size: 0.85rem;
+        font-weight: 600;
+        padding: 0.25rem 0.6rem;
+        border-radius: 9999px;
+        display: inline-block;
+        margin-bottom: 1rem;
+    }
+</style>
+""", unsafe_allow_html=True)
+
+st.markdown('<div class="main-header">🌍 RouteOptim — Global Vehicle Routing Problem Solver</div>', unsafe_allow_html=True)
+st.markdown('<div class="sub-header">Multi-vehicle logistics optimization powered by Google OR-Tools & Haversine distance calculations.</div>', unsafe_allow_html=True)
+st.markdown('<span class="badge-free">⚡ 100% Free & Open Source — Zero API Cost (Offline Haversine Routing)</span>', unsafe_allow_html=True)
 
 # --- Sidebar Configuration ---
 st.sidebar.header("1. Data Input")
 data_source = st.sidebar.radio(
     "Select Data Source",
-    options=["Demo Dataset (Algiers)", "Upload Custom CSV"],
+    options=["Global Demo Dataset (Worldwide)", "Upload Custom CSV"],
     index=0
 )
 
@@ -82,7 +107,7 @@ if file_bytes is not None:
             )
 
         # Run optimization on click or auto-run for demo dataset
-        if solve_button or data_source == "Demo Dataset (Algiers)":
+        if solve_button or data_source == "Global Demo Dataset (Worldwide)":
             capacities = [vehicle_capacity] * num_vehicles
             naive_dist_m, naive_order = compute_naive_distance(delivery_data.locations)
 
@@ -103,9 +128,9 @@ if file_bytes is not None:
 
                 st.subheader("Optimization Performance & Distance Savings")
                 m1, m2, m3, m4 = st.columns(4)
-                m1.metric("Naive Tour Distance", f"{naive_dist_km:.2f} km")
-                m2.metric("Optimized VRP Distance", f"{opt_dist_km:.2f} km")
-                m3.metric("Distance Reduction", f"-{savings_pct:.1f}%", f"-{dist_saved_km:.2f} km")
+                m1.metric("Naive Tour Distance", f"{naive_dist_km:,.0f} km")
+                m2.metric("Optimized VRP Distance", f"{opt_dist_km:,.0f} km")
+                m3.metric("Distance Reduction", f"-{savings_pct:.1f}%", f"-{dist_saved_km:,.0f} km")
                 m4.metric("Active Fleet Utilization", f"{active_vehicles} / {num_vehicles} Vehicles")
 
                 if solution.dropped_nodes:
@@ -121,12 +146,26 @@ if file_bytes is not None:
                     "📋 Route Details & Itineraries"
                 ])
 
-                depot_lat, depot_lon = delivery_data.locations[0]
+                # Determine map center and zoom level based on geographic spread
+                lats = [loc[0] for loc in delivery_data.locations]
+                lons = [loc[1] for loc in delivery_data.locations]
+                lat_spread = max(lats) - min(lats)
+                lon_spread = max(lons) - min(lons)
+
+                is_global = (lat_spread > 30 or lon_spread > 50)
+                center_lat = sum(lats) / len(lats)
+                center_lon = sum(lons) / len(lons)
+                zoom_start = 2 if is_global else 11
 
                 with tab_opt:
-                    opt_map = folium.Map(location=[depot_lat, depot_lon], zoom_start=12, tiles="OpenStreetMap")
+                    opt_map = folium.Map(
+                        location=[center_lat, center_lon],
+                        zoom_start=zoom_start,
+                        tiles="CartoDB positron"
+                    )
 
                     # Add Depot
+                    depot_lat, depot_lon = delivery_data.locations[0]
                     folium.Marker(
                         [depot_lat, depot_lon],
                         popup=f"<b>Depot</b><br>{delivery_data.ids[0]}",
@@ -144,13 +183,13 @@ if file_bytes is not None:
 
                         folium.PolyLine(
                             route_coords,
-                            weight=4,
+                            weight=3,
                             color=color,
                             opacity=0.85,
-                            tooltip=f"Vehicle {vehicle_id + 1} Route ({solution.route_distances[vehicle_id] / 1000:.2f} km)"
+                            tooltip=f"Vehicle {vehicle_id + 1} Route ({solution.route_distances[vehicle_id] / 1000:,.0f} km)"
                         ).add_to(opt_map)
 
-                        # Draw stop markers with sequence numbers
+                        # Draw stop markers
                         for seq_idx, node in enumerate(route[1:-1], start=1):
                             node_id = delivery_data.ids[node]
                             demand = delivery_data.demands[node]
@@ -159,24 +198,27 @@ if file_bytes is not None:
 
                             folium.CircleMarker(
                                 location=[lat, lon],
-                                radius=7,
+                                radius=6,
                                 popup=(
                                     f"<b>Vehicle {vehicle_id + 1} — Stop #{seq_idx}</b><br>"
-                                    f"<b>ID:</b> {node_id}<br>"
-                                    f"<b>Demand:</b> {demand} units<br>"
-                                    f"<b>Address:</b> {address_str}"
+                                    f"<b>ID / City:</b> {node_id} ({address_str})<br>"
+                                    f"<b>Demand:</b> {demand} units"
                                 ),
-                                tooltip=f"Stop #{seq_idx}: {node_id} ({demand} u)",
+                                tooltip=f"Stop #{seq_idx}: {address_str or node_id} ({demand} u)",
                                 color=color,
                                 fill=True,
                                 fillColor=color,
-                                fillOpacity=0.85
+                                fillOpacity=0.9
                             ).add_to(opt_map)
 
-                    st_folium(opt_map, width=1200, height=580, key="opt_map")
+                    st_folium(opt_map, width=1200, height=600, key="opt_map")
 
                 with tab_naive:
-                    naive_map = folium.Map(location=[depot_lat, depot_lon], zoom_start=12, tiles="OpenStreetMap")
+                    naive_map = folium.Map(
+                        location=[center_lat, center_lon],
+                        zoom_start=zoom_start,
+                        tiles="CartoDB positron"
+                    )
 
                     folium.Marker(
                         [depot_lat, depot_lon],
@@ -188,30 +230,31 @@ if file_bytes is not None:
                     naive_coords = [delivery_data.locations[node] for node in naive_order]
                     folium.PolyLine(
                         naive_coords,
-                        weight=3,
-                        color="#7f7f7f",
-                        dash_array="5, 10",
-                        opacity=0.8,
-                        tooltip=f"Naive Unoptimized Tour ({naive_dist_km:.2f} km)"
+                        weight=2,
+                        color="#64748B",
+                        dash_array="5, 8",
+                        opacity=0.75,
+                        tooltip=f"Naive Unoptimized Tour ({naive_dist_km:,.0f} km)"
                     ).add_to(naive_map)
 
                     for seq_idx, node in enumerate(naive_order[1:-1], start=1):
                         node_id = delivery_data.ids[node]
                         demand = delivery_data.demands[node]
                         lat, lon = delivery_data.locations[node]
+                        address_str = delivery_data.addresses[node] or ""
 
                         folium.CircleMarker(
                             location=[lat, lon],
-                            radius=6,
-                            popup=f"<b>Naive Stop #{seq_idx}</b><br>ID: {node_id}<br>Demand: {demand}",
-                            tooltip=f"Naive Stop #{seq_idx}: {node_id}",
-                            color="#7f7f7f",
+                            radius=5,
+                            popup=f"<b>Naive Stop #{seq_idx}</b><br>ID: {node_id}<br>City: {address_str}<br>Demand: {demand}",
+                            tooltip=f"Naive Stop #{seq_idx}: {address_str or node_id}",
+                            color="#64748B",
                             fill=True,
-                            fillColor="#7f7f7f",
+                            fillColor="#64748B",
                             fillOpacity=0.7
                         ).add_to(naive_map)
 
-                    st_folium(naive_map, width=1200, height=580, key="naive_map")
+                    st_folium(naive_map, width=1200, height=600, key="naive_map")
 
                 with tab_details:
                     st.markdown("### Vehicle Itineraries & Capacity Utilization")
@@ -225,7 +268,7 @@ if file_bytes is not None:
                         load_pct = (v_load / vehicle_capacity) * 100
 
                         with st.expander(
-                            f"🚚 **Vehicle {vehicle_id + 1}** — {v_distance_km:.2f} km | "
+                            f"🚚 **Vehicle {vehicle_id + 1}** — {v_distance_km:,.0f} km | "
                             f"Payload: {v_load} / {vehicle_capacity} units ({load_pct:.1f}% capacity)",
                             expanded=(vehicle_id == 0)
                         ):
@@ -240,11 +283,10 @@ if file_bytes is not None:
                                 lat, lon = delivery_data.locations[node]
                                 table_rows.append({
                                     "Sequence": stop_label,
-                                    "Location ID": delivery_data.ids[node],
+                                    "Location / City": delivery_data.addresses[node] or delivery_data.ids[node],
                                     "Coordinates": f"{lat:.4f}, {lon:.4f}",
                                     "Demand (Units)": d,
-                                    "Cumulative Load": cum_demand,
-                                    "Address": delivery_data.addresses[node] or "—"
+                                    "Cumulative Load": cum_demand
                                 })
 
                             st.dataframe(pd.DataFrame(table_rows), use_container_width=True)
