@@ -176,7 +176,7 @@ if raw_bytes is not None:
         filtered_locations = [full_data.locations[i] for i in valid_indices]
         filtered_demands = [full_data.demands[i] for i in valid_indices]
         filtered_addresses = [full_data.addresses[i] for i in valid_indices]
-        filtered_countries = [full_data.countries[i] for i in valid_indices]
+        filtered_countries = [countries_list[i] if i < len(countries_list) else None for i in valid_indices]
 
         st.sidebar.header("2. Origin & Destination Filtering")
 
