@@ -241,23 +241,22 @@ depot_idx = st.sidebar.selectbox(
 
 available_dest = [i for i in range(len(filtered_ids)) if i != depot_idx]
 selected_dest = st.sidebar.multiselect(
-    "Delivery stops",
+    "Delivery stops (leave empty for all)",
     options=available_dest,
-    default=available_dest,
-    format_func=lambda i: f"{filtered_addresses[i] or filtered_ids[i]} ({filtered_demands[i]}u)"
+    default=[],
+    format_func=lambda i: f"{filtered_addresses[i] or filtered_ids[i]} ({filtered_demands[i]}u)",
+    placeholder="Select specific stops..."
 )
 
 if not selected_dest:
-    st.warning("Select at least one delivery stop.")
-    st.stop()
+    selected_dest = available_dest
 
 active_indices = [depot_idx] + selected_dest
 delivery_data = DeliveryData(
     ids=[filtered_ids[i] for i in active_indices],
     locations=[filtered_locations[i] for i in active_indices],
     demands=[filtered_demands[i] for i in active_indices],
-    addresses=[filtered_addresses[i] for i in active_indices],
-    countries=[filtered_countries[i] for i in active_indices]
+    addresses=[filtered_addresses[i] for i in active_indices]
 )
 delivery_data.demands[0] = 0
 
