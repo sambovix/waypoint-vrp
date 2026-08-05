@@ -1,5 +1,5 @@
 id,latitude,longitude,demand,address,country
-depot,36.7538,3.0588,0,Place des Martyrs - Alger Centre,Algeria
+depot_dz,36.7538,3.0588,0,Place des Martyrs - Alger Centre,Algeria
 D01,36.7650,3.0470,12,Bab El Oued,Algeria
 D02,36.7430,3.0730,8,Belouizdad,Algeria
 D03,36.7270,3.0850,15,Hussein Dey,Algeria
@@ -19,23 +19,79 @@ D16,36.7560,3.0310,4,Oued Koriche,Algeria
 D17,36.7700,3.0580,17,Bologhine,Algeria
 D18,36.6970,3.0720,8,Birkhadem,Algeria
 D19,36.7150,3.0130,19,Dely Ibrahim,Algeria
-PAR_00,48.8566,2.3522,0,Paris Hub,France
-PAR_01,48.8606,2.3376,12,Louvre Museum - Paris,France
-PAR_02,48.8584,2.2945,18,Eiffel Tower - Paris,France
-PAR_03,48.8738,2.2950,15,Arc de Triomphe - Paris,France
-PAR_04,48.8867,2.3431,10,Montmartre - Paris,France
-PAR_05,48.8462,2.3372,8,Jardin du Luxembourg - Paris,France
-NYC_00,40.7128,-74.0060,0,New York Hub,USA
-NYC_01,40.7580,-73.9855,14,Times Square - New York,USA
-NYC_02,40.7829,-73.9654,16,Central Park - New York,USA
-NYC_03,40.7484,-73.9857,20,Empire State Building - New York,USA
-NYC_04,40.7061,-73.9969,11,Brooklyn Bridge - New York,USA
-TYO_00,35.6762,139.6503,0,Tokyo Hub,Japan
-TYO_01,35.6586,139.7454,12,Tokyo Tower - Tokyo,Japan
-TYO_02,35.6938,139.7034,15,Shinjuku - Tokyo,Japan
-TYO_03,35.7101,139.8107,18,Skytree - Tokyo,Japan
-LON_00,51.5074,-0.1278,0,London Hub,UK
-LON_01,51.5007,-0.1246,14,Big Ben - London,UK
+depot_fr,48.8566,2.3522,0,Paris Hub,France
+PAR_01,48.8606,2.3376,12,Louvre Museum,France
+PAR_02,48.8584,2.2945,18,Eiffel Tower,France
+PAR_03,48.8738,2.2950,15,Arc de Triomphe,France
+PAR_04,48.8867,2.3431,10,Montmartre,France
+PAR_05,48.8462,2.3372,8,Jardin du Luxembourg,France
+PAR_06,48.8530,2.3499,14,Notre-Dame,France
+PAR_07,48.8610,2.3357,11,Palais Royal,France
+PAR_08,48.8656,2.3212,9,Place de la Concorde,France
+PAR_09,48.8529,2.3692,17,Bastille,France
+PAR_10,48.8445,2.3558,7,Pantheon,France
+depot_us,40.7128,-74.0060,0,New York Hub,USA
+NYC_01,40.7580,-73.9855,14,Times Square,USA
+NYC_02,40.7829,-73.9654,16,Central Park,USA
+NYC_03,40.7484,-73.9857,20,Empire State Building,USA
+NYC_04,40.7061,-73.9969,11,Brooklyn Bridge,USA
+NYC_05,40.7527,-73.9772,13,Grand Central Terminal,USA
+NYC_06,40.7411,-73.9897,9,Flatiron Building,USA
+NYC_07,40.7614,-73.9776,18,Rockefeller Center,USA
+NYC_08,40.7794,-73.9632,7,Metropolitan Museum,USA
+NYC_09,40.7282,-73.7949,22,JFK Airport Area,USA
+NYC_10,40.6892,-74.0445,6,Statue of Liberty Ferry,USA
+depot_jp,35.6762,139.6503,0,Tokyo Hub,Japan
+TYO_01,35.6586,139.7454,12,Tokyo Tower,Japan
+TYO_02,35.6938,139.7034,15,Shinjuku,Japan
+TYO_03,35.7101,139.8107,18,Skytree,Japan
+TYO_04,35.6595,139.7006,10,Shibuya,Japan
+TYO_05,35.6762,139.7690,14,Ginza,Japan
+TYO_06,35.7148,139.7967,8,Asakusa,Japan
+TYO_07,35.6812,139.7671,20,Akihabara,Japan
+TYO_08,35.6284,139.7387,11,Odaiba,Japan
+depot_uk,51.5074,-0.1278,0,London Hub,UK
+LON_01,51.5007,-0.1246,14,Big Ben,UK
 LON_02,51.5081,-0.0759,12,Tower of London,UK
-BER_00,52.5200,13.4050,0,Berlin Hub,Germany
-BER_01,52.5163,13.3777,15,Brandenburg Gate - Berlin,Germany
+LON_03,51.5014,-0.1419,9,Buckingham Palace,UK
+LON_04,51.5194,-0.1270,16,British Museum,UK
+LON_05,51.5033,-0.1195,11,London Eye,UK
+LON_06,51.5225,-0.1551,7,Regents Park,UK
+LON_07,51.5138,-0.0984,15,St Pauls Cathedral,UK
+LON_08,51.4966,-0.1764,13,Natural History Museum,UK
+depot_de,52.5200,13.4050,0,Berlin Hub,Germany
+BER_01,52.5163,13.3777,15,Brandenburg Gate,Germany
+BER_02,52.5209,13.4094,12,Alexanderplatz,Germany
+BER_03,52.5075,13.3903,18,Checkpoint Charlie,Germany
+BER_04,52.5186,13.3761,8,Reichstag,Germany
+BER_05,52.5058,13.3365,14,Charlottenburg Palace,Germany
+BER_06,52.5312,13.3850,10,Mauerpark,Germany
+BER_07,52.5096,13.3755,20,Holocaust Memorial,Germany
+depot_br,-23.5505,-46.6333,0,Sao Paulo Hub,Brazil
+SP_01,-23.5613,-46.6560,13,Paulista Avenue,Brazil
+SP_02,-23.5475,-46.6361,9,Se Cathedral,Brazil
+SP_03,-23.5874,-46.6576,17,Ibirapuera Park,Brazil
+SP_04,-23.5329,-46.6252,11,Luz Station,Brazil
+SP_05,-23.5613,-46.6012,15,Liberdade,Brazil
+SP_06,-23.5441,-46.5744,8,MASP Museum,Brazil
+depot_in,28.6139,77.2090,0,New Delhi Hub,India
+DEL_01,28.6562,77.2410,16,Red Fort,India
+DEL_02,28.6127,77.2295,12,India Gate,India
+DEL_03,28.5933,77.2507,10,Humayuns Tomb,India
+DEL_04,28.6353,77.2250,21,Jama Masjid,India
+DEL_05,28.5245,77.1855,14,Qutub Minar,India
+DEL_06,28.6129,77.2295,8,Rashtrapati Bhavan,India
+depot_ae,25.2048,55.2708,0,Dubai Hub,UAE
+DXB_01,25.1972,55.2744,13,Burj Khalifa,UAE
+DXB_02,25.2353,55.2976,11,Dubai Creek,UAE
+DXB_03,25.1419,55.1850,19,Burj Al Arab,UAE
+DXB_04,25.0657,55.1713,9,Dubai Marina,UAE
+DXB_05,25.2551,55.3040,16,Gold Souk,UAE
+DXB_06,25.2764,55.2962,7,Palm Jumeirah,UAE
+depot_au,-33.8688,151.2093,0,Sydney Hub,Australia
+SYD_01,-33.8568,151.2153,14,Sydney Opera House,Australia
+SYD_02,-33.8523,151.2108,10,Harbour Bridge,Australia
+SYD_03,-33.8915,151.2767,17,Bondi Beach,Australia
+SYD_04,-33.8712,151.2330,12,Hyde Park,Australia
+SYD_05,-33.8636,151.2079,8,Darling Harbour,Australia
+SYD_06,-33.8395,151.2085,15,Luna Park,Australia
