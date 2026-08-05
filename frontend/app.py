@@ -1,7 +1,6 @@
 import sys
 from pathlib import Path
 
-# Add project root to sys.path to allow importing from backend
 sys.path.append(str(Path(__file__).parent.parent))
 
 import folium
