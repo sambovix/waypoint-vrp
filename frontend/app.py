@@ -315,7 +315,15 @@ if total_demand > total_fleet_capacity:
         "Some stops may be left unassigned."
     )
 
-if not solve_button:
+current_inputs_key = hash(str(active_indices))
+if st.session_state.get("last_inputs_key") != current_inputs_key:
+    st.session_state.solve_clicked = False
+    st.session_state.last_inputs_key = current_inputs_key
+
+if solve_button:
+    st.session_state.solve_clicked = True
+
+if not st.session_state.get("solve_clicked", False):
     st.info("Configure parameters in the sidebar, then click Optimize Routes.")
     st.stop()
 
@@ -550,14 +558,26 @@ with tab_export:
         export_df = pd.DataFrame(export_rows)
         st.dataframe(export_df, use_container_width=True)
 
-        csv_data = export_df.to_csv(index=False).encode("utf-8")
-        st.download_button(
-            label="Download Routes as CSV",
-            data=csv_data,
-            file_name="optimized_routes.csv",
-            mime="text/csv",
-            use_container_width=True
-        )
+        col1, col2 = st.columns(2)
+        with col1:
+            csv_data = export_df.to_csv(index=False).encode("utf-8")
+            st.download_button(
+                label="Download Routes as CSV",
+                data=csv_data,
+                file_name="optimized_routes.csv",
+                mime="text/csv",
+                use_container_width=True
+            )
+        with col2:
+            map_html = opt_map.get_root().render().encode("utf-8")
+            st.download_button(
+                label="Download Map (HTML)",
+                data=map_html,
+                file_name="optimized_map.html",
+                mime="text/html",
+                use_container_width=True,
+                help="Open this HTML file in your browser to print it as PDF or save as PNG while keeping it interactive!"
+            )
 
     st.markdown("---")
     st.markdown("### Solution Summary")
