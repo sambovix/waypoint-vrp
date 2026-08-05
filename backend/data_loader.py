@@ -12,7 +12,7 @@ REQUIRED_COLUMNS = {"id", "demand"}
 COORDINATE_COLUMNS = {"latitude", "longitude"}
 ADDRESS_COLUMN = "address"
 
-# Nominatim requires ≤ 1 req/sec — we add a small safety margin
+# Nominatim requires <= 1 req/sec: safety margin added
 _GEOCODE_DELAY_SECONDS = 1.1
 
 
@@ -35,8 +35,8 @@ def load_csv(file_content: bytes, filename: str = "upload.csv") -> DeliveryData:
     """Parse and validate a delivery CSV, geocoding addresses when needed.
 
     Accepted column layouts:
-      • ``id, latitude, longitude, demand``  — coordinates provided
-      • ``id, address, demand``              — geocoding via Nominatim
+      * id, latitude, longitude, demand (coordinates provided)
+      * id, address, demand (geocoding via Nominatim)
 
     A mix is also accepted: rows with valid lat/lon skip geocoding.
     """
@@ -167,7 +167,7 @@ def _geocode_address(
         location = geocoder.geocode(address, timeout=10)
     except (GeocoderTimedOut, GeocoderUnavailable) as exc:
         raise DataLoadError(
-            f"Row {row_num} (id={row_id}): geocoding failed for '{address}' — {exc}"
+            f"Row {row_num} (id={row_id}): geocoding failed for '{address}': {exc}"
         )
 
     if location is None:

@@ -17,7 +17,7 @@ ROUTE_COLORS = [
 ]
 
 st.set_page_config(
-    page_title="RouteOptim — VRP Solver",
+    page_title="RouteOptim: VRP Solver",
     page_icon="🚚",
     layout="wide"
 )
@@ -107,7 +107,7 @@ st.markdown("""
 # Notion-style Header
 st.markdown("""
 <div class="notion-header-container">
-    <div class="notion-title">🚚 RouteOptim — Vehicle Routing Problem Solver</div>
+    <div class="notion-title">🚚 RouteOptim: Vehicle Routing Problem Solver</div>
     <div class="notion-subtitle">Interactive last-mile delivery optimizer using Google OR-Tools & Haversine matrix.</div>
     <div>
         <span class="notion-badge">⚡ 100% Free & Offline</span>
@@ -163,7 +163,8 @@ if raw_bytes is not None:
 
         # Filter dataset based on selection if country tags exist
         valid_indices = []
-        for idx, country in enumerate(full_data.countries):
+        countries_list = getattr(full_data, "countries", [])
+        for idx, country in enumerate(countries_list):
             if target_country is None or (country and country.lower() == target_country.lower()):
                 valid_indices.append(idx)
 
@@ -357,7 +358,7 @@ if raw_bytes is not None:
                                 location=[lat, lon],
                                 radius=6,
                                 popup=(
-                                    f"<b>Vehicle {vehicle_id + 1} — Stop #{seq_idx}</b><br>"
+                                    f"<b>Vehicle {vehicle_id + 1}: Stop #{seq_idx}</b><br>"
                                     f"<b>Location:</b> {address_str or node_id}<br>"
                                     f"<b>Demand:</b> {demand} units"
                                 ),
@@ -425,7 +426,7 @@ if raw_bytes is not None:
                         load_pct = (v_load / vehicle_capacity) * 100
 
                         with st.expander(
-                            f"🚚 **Vehicle {vehicle_id + 1}** — {v_distance_km:,.1f} km | "
+                            f"🚚 **Vehicle {vehicle_id + 1}**: {v_distance_km:,.1f} km | "
                             f"Payload: {v_load} / {vehicle_capacity} units ({load_pct:.1f}% capacity)",
                             expanded=(vehicle_id == 0)
                         ):

@@ -1,4 +1,4 @@
-# RouteOptim — Vehicle Routing Problem (VRP) Solver
+# RouteOptim: Vehicle Routing Problem (VRP) Solver
 
 RouteOptim is an open-source Vehicle Routing Problem solver designed to optimize delivery logistics. By balancing vehicle capacities and geographic coordinates, RouteOptim computes optimal delivery sequences to minimize overall travel distance and fleet operational costs.
 
