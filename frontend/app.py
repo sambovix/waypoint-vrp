@@ -439,11 +439,13 @@ center_lon = sum(lons) / len(lons)
 lat_spread = max(lats) - min(lats) if len(lats) > 1 else 0.1
 lon_spread = max(lons) - min(lons) if len(lons) > 1 else 0.1
 bounds = [[min(lats), min(lons)], [max(lats), max(lons)]]
+zoom_start = 13 if (lat_spread < 0.15 and lon_spread < 0.15) else (11 if (lat_spread < 0.5) else 9)
 
 with tab_opt:
     opt_map = folium.Map(
         location=[center_lat, center_lon],
-        tiles="CartoDB positron"
+        zoom_start=zoom_start,
+        tiles="OpenStreetMap"
     )
 
     depot_lat, depot_lon = delivery_data.locations[0]
@@ -463,7 +465,7 @@ with tab_opt:
 
         folium.PolyLine(
             route_coords,
-            weight=3,
+            weight=4,
             color=color,
             opacity=0.85,
             tooltip=f"Vehicle {vehicle_id + 1} ({solution.route_distances[vehicle_id] / 1000:,.1f} km)"
@@ -490,13 +492,14 @@ with tab_opt:
                 fillOpacity=0.9
             ).add_to(opt_map)
 
-    opt_map.fit_bounds(bounds, padding=(30, 30))
-    st_folium(opt_map, width=1200, height=580, key="opt_map", returned_objects=[])
+    opt_map.fit_bounds(bounds, padding=(25, 25))
+    st_folium(opt_map, use_container_width=True, height=580, key="opt_map", returned_objects=[])
 
 with tab_naive:
     naive_map = folium.Map(
         location=[center_lat, center_lon],
-        tiles="CartoDB positron"
+        zoom_start=zoom_start,
+        tiles="OpenStreetMap"
     )
 
     folium.Marker(
@@ -533,7 +536,8 @@ with tab_naive:
             fillOpacity=0.7
         ).add_to(naive_map)
 
-    st_folium(naive_map, width=1200, height=580, key="naive_map", returned_objects=[])
+    naive_map.fit_bounds(bounds, padding=(25, 25))
+    st_folium(naive_map, use_container_width=True, height=580, key="naive_map", returned_objects=[])
 
 with tab_details:
     st.markdown("### Vehicle Itineraries")
