@@ -30,5 +30,6 @@ Thank you for your interest in contributing to **RouteOptim**!
 
 - Ensure your code follows PEP 8 standards with type hints on all function signatures.
 - Keep comments concise and focused on explaining non-obvious design choices.
+- Run automated tests (`pytest -v`) to ensure all test cases pass without regressions.
 - Test your changes locally with both custom CSV files and the sample dataset.
 - Submit clear, concise pull requests following Conventional Commits (`feat:`, `fix:`, `docs:`).

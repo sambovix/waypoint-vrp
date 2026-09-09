@@ -17,6 +17,10 @@ import backend.solver
 importlib.reload(backend.solver)
 from backend.solver import solve_vrp, compute_naive_distance, VRPSolverError
 
+import backend.analytics
+importlib.reload(backend.analytics)
+from backend.analytics import compute_supply_chain_impact
+
 ROUTE_COLORS = [
     "#2563EB", "#D97706", "#059669", "#DC2626", "#7C3AED",
     "#DB2777", "#4F46E5", "#0284C7", "#16A34A", "#CA8A04",
@@ -349,7 +353,9 @@ dist_saved_km = max(0.0, naive_dist_km - opt_dist_km)
 savings_pct = (dist_saved_km / naive_dist_km * 100) if naive_dist_km > 0 else 0.0
 active_vehicles = sum(1 for d in solution.route_distances if d > 0)
 
-# --- KPI Cards ---
+impact = compute_supply_chain_impact(naive_dist_km, opt_dist_km)
+
+# --- KPI Cards: Logistics & Fleet Performance ---
 k1, k2, k3, k4 = st.columns(4)
 with k1:
     st.markdown(f"""
@@ -385,6 +391,35 @@ with k4:
     </div>
     """, unsafe_allow_html=True)
 
+# --- KPI Cards: Supply Chain & ESG Impact ---
+sc1, sc2, sc3 = st.columns(3)
+with sc1:
+    st.markdown(f"""
+    <div class="kpi-card">
+        <div class="kpi-label">Fuel Saved</div>
+        <div class="kpi-value">{impact.fuel_saved_litres:,.1f} L</div>
+        <div style="font-size:0.82rem; color:#64748B; margin-top:0.2rem;">Est. @ 10.5L/100km</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+with sc2:
+    st.markdown(f"""
+    <div class="kpi-card">
+        <div class="kpi-label">CO2 Emissions Avoided</div>
+        <div class="kpi-value">{impact.co2_emissions_avoided_kg:,.1f} kg</div>
+        <div class="kpi-delta">GHG Protocol Scope 1</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+with sc3:
+    st.markdown(f"""
+    <div class="kpi-card">
+        <div class="kpi-label">Est. Operational Savings</div>
+        <div class="kpi-value">${impact.estimated_cost_saved:,.2f}</div>
+        <div style="font-size:0.82rem; color:#64748B; margin-top:0.2rem;">Fuel & Operating Costs</div>
+    </div>
+    """, unsafe_allow_html=True)
+
 if solution.dropped_nodes:
     st.error(
         f"Unassigned stops: {len(solution.dropped_nodes)} locations could not be serviced. "
@@ -403,12 +438,11 @@ center_lon = sum(lons) / len(lons)
 
 lat_spread = max(lats) - min(lats) if len(lats) > 1 else 0.1
 lon_spread = max(lons) - min(lons) if len(lons) > 1 else 0.1
-zoom_start = 3 if (lat_spread > 20 or lon_spread > 30) else 12
+bounds = [[min(lats), min(lons)], [max(lats), max(lons)]]
 
 with tab_opt:
     opt_map = folium.Map(
         location=[center_lat, center_lon],
-        zoom_start=zoom_start,
         tiles="CartoDB positron"
     )
 
@@ -456,12 +490,12 @@ with tab_opt:
                 fillOpacity=0.9
             ).add_to(opt_map)
 
+    opt_map.fit_bounds(bounds, padding=(30, 30))
     st_folium(opt_map, width=1200, height=580, key="opt_map", returned_objects=[])
 
 with tab_naive:
     naive_map = folium.Map(
         location=[center_lat, center_lon],
-        zoom_start=zoom_start,
         tiles="CartoDB positron"
     )
 
@@ -576,18 +610,23 @@ with tab_export:
                 @page { size: landscape; margin: 0; }
                 body, html { 
                     margin: 0 !important; padding: 0 !important; 
-                    width: 100vw !important; height: 100vh !important; 
-                    overflow: hidden !important; 
+                    width: 100% !important; height: 100% !important; 
+                    overflow: visible !important; 
                     -webkit-print-color-adjust: exact; 
                 }
                 .folium-map, .leaflet-container { 
-                    position: absolute !important; top: 0 !important; left: 0 !important; 
-                    width: 100vw !important; height: 100vh !important; 
+                    position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
+                    width: 100% !important; height: 100% !important; 
                     border: none !important; margin: 0 !important; padding: 0 !important; 
                 }
                 .leaflet-control-container { display: none !important; }
             }
             </style>
+            <script>
+            window.addEventListener('beforeprint', function() {
+                window.dispatchEvent(new Event('resize'));
+            });
+            </script>
             """
             map_html = raw_html.replace("</head>", f"{print_css}</head>").encode("utf-8")
             st.download_button(
@@ -612,6 +651,9 @@ with tab_export:
         "Optimized Distance (km)": f"{opt_dist_km:,.1f}",
         "Distance Saved (km)": f"{dist_saved_km:,.1f}",
         "Savings (%)": f"{savings_pct:.1f}",
+        "Fuel Saved (Litres)": f"{impact.fuel_saved_litres:,.1f}",
+        "CO2 Avoided (kg)": f"{impact.co2_emissions_avoided_kg:,.1f}",
+        "Est. Cost Saved ($)": f"{impact.estimated_cost_saved:,.2f}",
         "Active Vehicles": active_vehicles,
         "Dropped Stops": len(solution.dropped_nodes)
     }

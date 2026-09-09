@@ -16,7 +16,8 @@ class VRPSolutionResponse(BaseModel):
 async def solve_vrp_endpoint(
     file: UploadFile = File(...),
     vehicle_capacity: int = Form(50),
-    num_vehicles: int = Form(3)
+    num_vehicles: int = Form(3),
+    time_limit_seconds: int = Form(10),
 ):
     """
     Solve the VRP problem from an uploaded CSV file.
@@ -33,7 +34,8 @@ async def solve_vrp_endpoint(
         solution = solve_vrp(
             locations=data.locations,
             demands=data.demands,
-            vehicle_capacities=capacities
+            vehicle_capacities=capacities,
+            time_limit_seconds=time_limit_seconds,
         )
     except VRPSolverError as e:
         raise HTTPException(status_code=400, detail=str(e))
