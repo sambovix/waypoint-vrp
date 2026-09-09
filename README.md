@@ -1,6 +1,6 @@
 # RouteOptim — Capacitated Vehicle Routing Problem (CVRP) Solver
 
-[![CI](https://github.com/your-username/RouteOptim/actions/workflows/ci.yml/badge.svg)](https://github.com/your-username/RouteOptim/actions/workflows/ci.yml)
+[![CI](https://github.com/sambovix/waypoint-vrp/actions/workflows/ci.yml/badge.svg)](https://github.com/sambovix/waypoint-vrp/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![OR-Tools](https://img.shields.io/badge/Solver-Google%20OR--Tools-orange.svg)](https://developers.google.com/optimization)
@@ -104,7 +104,7 @@ RouteOptim/
 
 ```bash
 # Clone the repository
-git clone https://github.com/your-username/RouteOptim.git
+git clone https://github.com/sambovix/waypoint-vrp.git
 cd RouteOptim
 
 # Create and activate virtual environment

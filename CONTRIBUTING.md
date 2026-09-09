@@ -6,7 +6,7 @@ Thank you for your interest in contributing to **RouteOptim**!
 
 1. **Clone the repository**:
    ```bash
-   git clone https://github.com/your-username/RouteOptim.git
+   git clone https://github.com/sambovix/waypoint-vrp.git
    cd RouteOptim
    ```
 
