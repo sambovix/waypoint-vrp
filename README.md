@@ -1,4 +1,4 @@
-# RouteOptim — Capacitated Vehicle Routing Problem (CVRP) Solver
+# RouteOptim: Capacitated Vehicle Routing Problem (CVRP) Solver
 
 [![CI](https://github.com/sambovix/waypoint-vrp/actions/workflows/ci.yml/badge.svg)](https://github.com/sambovix/waypoint-vrp/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue.svg)](https://www.python.org/)
@@ -8,18 +8,18 @@
 
 > **RouteOptim** is an open-source decision-support system for last-mile logistics optimization. Powered by **Google OR-Tools** metaheuristic search, it solves the Capacitated Vehicle Routing Problem to compute distance-optimal delivery schedules while quantifying fuel savings, CO₂ emissions reduction, and operating cost impact.
 
-Built by [**Mohamed Abderrahmane AYATI**](https://devaultos.me) — Master's student in Supply Chain Management, passionate about building at the intersection of **Operations Research**, **AI**, and **Supply Chain Digitalization**.
+Built by [**Mohamed Abderrahmane AYATI**](https://devaultos.me) | Master's student in Supply Chain Management, passionate about building at the intersection of **Operations Research**, **AI**, and **Supply Chain Digitalization**.
 
 ---
 
 ## ✨ Live Demo Preview
 
-### KPI Dashboard — Logistics & ESG Impact Metrics
+### KPI Dashboard: Logistics & ESG Impact Metrics
 
 ![RouteOptim KPI Dashboard](docs/demo_kpis.png)
 *Real-time distance comparison, fuel savings (litres), CO₂ emissions avoided (GHG Protocol Scope 1), and operating cost reduction.*
 
-### Optimized Multi-Vehicle Route Map — Algiers, Algeria
+### Optimized Multi-Vehicle Route Map: Algiers, Algeria
 
 ![RouteOptim Optimized Routes Map](docs/demo_full_view.png)
 *Color-coded vehicle routes radiating from Place des Martyrs depot across 19 delivery points in Greater Algiers, with interactive tooltips showing per-stop demand and cumulative vehicle payload.*
@@ -27,9 +27,9 @@ Built by [**Mohamed Abderrahmane AYATI**](https://devaultos.me) — Master's stu
 ### Naive vs. Optimized Side-by-Side
 
 ![Naive Baseline Comparison](docs/demo_naive.png)
-*Naive sequential single-vehicle routing (before optimization) — used as the baseline to quantify distance and cost savings.*
+*Naive sequential single-vehicle routing (before optimization), used as the baseline to quantify distance and cost savings.*
 
-### Route Details — Vehicle Itineraries & Payload Tracking
+### Route Details: Vehicle Itineraries & Payload Tracking
 
 ![Route Details](docs/demo_details.png)
 *Stop-by-stop itinerary per vehicle with cumulative demand load tracking to verify capacity constraint satisfaction.*
@@ -63,12 +63,12 @@ flowchart LR
 
 ## 🚀 Key Features
 
-- **Google OR-Tools Metaheuristic Engine** — *Path Cheapest Arc* initial strategy + *Guided Local Search (GLS)* to escape local minima
-- **Zero-Dependency Distance Engine** — In-memory Haversine distance matrix, no external API, no subscription fees
-- **Supply Chain & ESG Analytics** — Fuel savings, GHG Protocol Scope 1 CO₂ reduction, and operational cost impact
-- **Multi-Country Benchmark Dataset** — 10 international logistics hubs (Algeria, France, USA, Japan, UK, Germany, Brazil, India, UAE, Australia)
-- **Interactive Geospatial Visualization** — Folium/Leaflet route overlays with depot markers, sequential stop badges, and vehicle payload tracking
-- **Production Architecture** — Decoupled backend (solver + FastAPI), Streamlit dashboard, pytest test suite, GitHub Actions CI, Docker support
+- **Google OR-Tools Metaheuristic Engine**: *Path Cheapest Arc* initial strategy + *Guided Local Search (GLS)* to escape local minima
+- **Zero-Dependency Distance Engine**: In-memory Haversine distance matrix, no external API, no subscription fees
+- **Supply Chain & ESG Analytics**: Fuel savings, GHG Protocol Scope 1 CO₂ reduction, and operational cost impact
+- **Multi-Country Benchmark Dataset**: 10 international logistics hubs (Algeria, France, USA, Japan, UK, Germany, Brazil, India, UAE, Australia)
+- **Interactive Geospatial Visualization**: Folium/Leaflet route overlays with depot markers, sequential stop badges, and vehicle payload tracking
+- **Production Architecture**: Decoupled backend (solver + FastAPI), Streamlit dashboard, pytest test suite, GitHub Actions CI, Docker support
 
 ---
 
@@ -100,7 +100,7 @@ RouteOptim/
 
 ## ⚡ Quick Start
 
-### Option 1 — Local Python Environment
+### Option 1: Local Python Environment
 
 ```bash
 # Clone the repository
@@ -120,14 +120,14 @@ streamlit run frontend/app.py
 
 Open **http://localhost:8501** in your browser.
 
-### Option 2 — Docker (One Command)
+### Option 2: Docker (One Command)
 
 ```bash
 docker build -t routeoptim .
 docker run -p 8501:8501 routeoptim
 ```
 
-### Option 3 — Headless REST API (FastAPI)
+### Option 3: Headless REST API (FastAPI)
 
 ```bash
 uvicorn backend.app:app --host 0.0.0.0 --port 8000
@@ -137,13 +137,13 @@ API docs at **http://localhost:8000/docs**.
 
 ---
 
-## 📘 User Guide — How to Use RouteOptim
+## 📘 User Guide: How to Use RouteOptim
 
 ### 1. Loading Your Delivery Data
 
 RouteOptim accepts CSV files with delivery stop information. You have two options:
 
-#### Option A — Coordinates (Recommended, instant)
+#### Option A: Coordinates (Recommended, instant)
 
 ```csv
 id,latitude,longitude,demand,address,country
@@ -153,7 +153,7 @@ D02,36.7430,3.0730,8,Belouizdad,Algeria
 D03,36.7270,3.0850,15,Hussein Dey,Algeria
 ```
 
-#### Option B — Addresses (Geocoded automatically via Nominatim)
+#### Option B: Addresses (Geocoded automatically via Nominatim)
 
 ```csv
 id,address,demand
