@@ -53,12 +53,26 @@ def recommend_fleet(total_demand: int, stop_count: int) -> Tuple[int, int]:
     return min(vehicles, 15), min(capacity, 500)
 
 
-def format_clock(seconds: int) -> str:
-    """Format seconds since horizon midnight as HH:MM."""
-    total_min = max(0, seconds) // 60
-    hours = total_min // 60
+def format_clock(seconds: int, offset_seconds: int = 0) -> str:
+    """Format seconds since horizon midnight (plus optional shift offset) as HH:MM."""
+    total_min = max(0, seconds + offset_seconds) // 60
+    hours = (total_min // 60) % 24 if offset_seconds > 0 else total_min // 60
     minutes = total_min % 60
     return f"{hours:02d}:{minutes:02d}"
+
+
+def resolve_display_clock_offset(
+    result_routes: list[Any],
+    has_explicit_tw: bool,
+    default_start_seconds: int,
+) -> int:
+    """Apply display shift start offset only when routes begin at relative t=0 without time windows."""
+    if has_explicit_tw or default_start_seconds <= 0:
+        return 0
+    for route in result_routes:
+        if route.stops and route.stops[0].arrival_seconds != 0:
+            return 0
+    return default_start_seconds
 
 
 def format_duration(seconds: int) -> str:

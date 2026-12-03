@@ -10,8 +10,8 @@ from frontend.components.state import format_clock
 
 ROUTE_COLORS = [
     "#2563EB", "#D97706", "#059669", "#DC2626", "#7C3AED",
-    "#DB2777", "#4F46E5", "#0284C7", "#16A34A", "#CA8A04",
-    "#6366F1", "#0891B2", "#EA580C", "#65A30D", "#BE185D",
+    "#DB2777", "#0284C7", "#16A34A", "#CA8A04", "#0891B2",
+    "#EA580C", "#4F46E5", "#65A30D", "#BE185D", "#0F766E",
 ]
 
 
@@ -28,6 +28,64 @@ def _create_base_map(
     return fmap, bounds
 
 
+def _numbered_stop_icon(seq: int, color: str, badge_text: Optional[str] = None) -> folium.DivIcon:
+    """Render crisp high-contrast numbered waypoint badge directly on the map."""
+    label = html.escape(badge_text) if badge_text else str(seq)
+    size = 24 if len(label) <= 2 else 30
+    return folium.DivIcon(
+        icon_size=(size, 24),
+        icon_anchor=(size // 2, 12),
+        html=(
+            f'<div style="width:{size}px;height:24px;border-radius:999px;'
+            f'background:{color};color:#FFFFFF;border:2px solid #FFFFFF;'
+            f'box-shadow:0 2px 5px rgba(15,23,42,0.35);font-family:Inter,sans-serif;'
+            f'font-size:11px;font-weight:700;display:flex;align-items:center;'
+            f'justify-content:center;line-height:1;">{label}</div>'
+        ),
+    )
+
+
+def build_preview_map(
+    locations: List[Tuple[float, float]],
+    addresses: List[Optional[str]],
+    ids: List[str],
+    depot_indices: Iterable[int],
+    demands: Optional[List[int]] = None,
+    tiles: str = "OpenStreetMap",
+) -> folium.Map:
+    """Render pre-solve geographic distribution of depots and delivery nodes."""
+    preview_map, bounds = _create_base_map(locations, tiles=tiles)
+    depot_set = set(depot_indices)
+
+    for idx, (lat, lon) in enumerate(locations):
+        safe_label = html.escape(addresses[idx] or ids[idx])
+        safe_id = html.escape(ids[idx])
+        if idx in depot_set:
+            folium.Marker(
+                [lat, lon],
+                popup=f"<b>Depot ({safe_id})</b><br>{safe_label}",
+                tooltip=f"Depot: {safe_label}",
+                icon=folium.Icon(color="red", icon="home", prefix="fa"),
+            ).add_to(preview_map)
+        else:
+            qty = demands[idx] if demands is not None and idx < len(demands) else None
+            qty_line = f"<br><b>Demand:</b> {qty}u" if qty is not None else ""
+            qty_tip = f" ({qty}u)" if qty is not None else ""
+            folium.CircleMarker(
+                location=[lat, lon],
+                radius=6,
+                popup=f"<b>{safe_id}</b><br>{safe_label}{qty_line}",
+                tooltip=f"{safe_label}{qty_tip}",
+                color="#1D4ED8",
+                fill=True,
+                fillColor="#3B82F6",
+                fillOpacity=0.85,
+            ).add_to(preview_map)
+
+    preview_map.fit_bounds(bounds, padding=(30, 30))
+    return preview_map
+
+
 def build_optimized_map(
     locations: List[Tuple[float, float]],
     addresses: List[Optional[str]],
@@ -37,9 +95,14 @@ def build_optimized_map(
     demands: Optional[List[int]] = None,
     dropped_node_indices: Optional[Dict[int, str]] = None,
     tiles: str = "OpenStreetMap",
+    clock_offset_seconds: int = 0,
+    include_alt_layer: bool = False,
 ) -> folium.Map:
-    """Render optimized routes, depots, time schedules, and unassigned markers on Folium."""
+    """Render optimized routes, numbered sequences, depots, schedules, and unassigned stops."""
     opt_map, bounds = _create_base_map(locations, tiles=tiles)
+    if include_alt_layer:
+        folium.TileLayer("CartoDB voyager", name="CartoDB Voyager").add_to(opt_map)
+        folium.LayerControl(position="topright", collapsed=True).add_to(opt_map)
 
     for depot_idx in sorted(set(depot_indices)):
         d_lat, d_lon = locations[depot_idx]
@@ -64,7 +127,7 @@ def build_optimized_map(
             route_coords,
             weight=4,
             color=color,
-            opacity=0.85,
+            opacity=0.88,
             tooltip=f"{vid_safe} ({schedule.distance_m / 1000.0:,.1f} km)",
         ).add_to(opt_map)
 
@@ -87,44 +150,45 @@ def build_optimized_map(
                 if demands is not None and node_idx < len(demands) and stop.kind == "job"
                 else ""
             )
-            eta_str = format_clock(stop.arrival_seconds)
-            dep_str = format_clock(stop.departure_seconds)
+            eta_str = format_clock(stop.arrival_seconds, clock_offset_seconds)
+            dep_str = format_clock(stop.departure_seconds, clock_offset_seconds)
             load_str = ", ".join(str(v) for v in stop.cumulative_loads)
 
             popup_html = (
-                f"<b>{vid_safe}: {kind_tag} #{seq}</b><br>"
+                f"<div style='font-family:Inter,sans-serif;min-width:170px;'>"
+                f"<div style='font-weight:700;color:{color};margin-bottom:4px;'>"
+                f"{vid_safe} · {kind_tag} #{seq}</div>"
                 f"<b>ID:</b> {safe_entity}<br>"
                 f"<b>Location:</b> {safe_label}"
                 f"{demand_str}<br>"
-                f"<b>Schedule:</b> {eta_str} -> {dep_str}<br>"
-                f"<b>Load:</b> {load_str}"
+                f"<b>Schedule:</b> {eta_str} &rarr; {dep_str}<br>"
+                f"<b>Load:</b> {load_str}u"
+                f"</div>"
             )
             tooltip_html = f"{vid_safe} #{seq} ({kind_tag}): {safe_label} @ {eta_str}"
 
             if stop.kind == "pickup":
+                badge = f"P{seq}"
                 folium.Marker(
                     location=[lat, lon],
                     popup=popup_html,
                     tooltip=tooltip_html,
-                    icon=folium.Icon(color="green", icon="arrow-up", prefix="fa"),
+                    icon=_numbered_stop_icon(seq, "#059669", badge_text=badge),
                 ).add_to(opt_map)
             elif stop.kind == "delivery":
+                badge = f"D{seq}"
                 folium.Marker(
                     location=[lat, lon],
                     popup=popup_html,
                     tooltip=tooltip_html,
-                    icon=folium.Icon(color="blue", icon="arrow-down", prefix="fa"),
+                    icon=_numbered_stop_icon(seq, color, badge_text=badge),
                 ).add_to(opt_map)
             else:
-                folium.CircleMarker(
+                folium.Marker(
                     location=[lat, lon],
-                    radius=6,
                     popup=popup_html,
                     tooltip=tooltip_html,
-                    color=color,
-                    fill=True,
-                    fillColor=color,
-                    fillOpacity=0.9,
+                    icon=_numbered_stop_icon(seq, color),
                 ).add_to(opt_map)
 
     if dropped_node_indices:
@@ -141,7 +205,7 @@ def build_optimized_map(
                 icon=folium.Icon(color="black", icon="exclamation-triangle", prefix="fa"),
             ).add_to(opt_map)
 
-    opt_map.fit_bounds(bounds, padding=(25, 25))
+    opt_map.fit_bounds(bounds, padding=(30, 30))
     return opt_map
 
 
@@ -169,10 +233,10 @@ def build_naive_map(
     naive_coords = [locations[node] for node in naive_order]
     folium.PolyLine(
         naive_coords,
-        weight=2,
+        weight=3,
         color="#64748B",
-        dash_array="5, 8",
-        opacity=0.75,
+        dash_array="6, 8",
+        opacity=0.8,
         tooltip=f"Naive Route ({naive_dist_km:,.1f} km)",
     ).add_to(naive_map)
 
@@ -180,16 +244,12 @@ def build_naive_map(
         lat, lon = locations[node]
         safe_label = html.escape(addresses[node] or ids[node])
         demand_val = demands[node] if demands is not None and node < len(demands) else 0
-        folium.CircleMarker(
+        folium.Marker(
             location=[lat, lon],
-            radius=5,
-            popup=f"<b>Naive Stop #{seq_idx}</b><br>Location: {safe_label}<br>Demand: {demand_val}",
+            popup=f"<b>Naive Stop #{seq_idx}</b><br>Location: {safe_label}<br>Demand: {demand_val}u",
             tooltip=f"Naive Stop #{seq_idx}: {safe_label}",
-            color="#64748B",
-            fill=True,
-            fillColor="#64748B",
-            fillOpacity=0.7,
+            icon=_numbered_stop_icon(seq_idx, "#64748B"),
         ).add_to(naive_map)
 
-    naive_map.fit_bounds(bounds, padding=(25, 25))
+    naive_map.fit_bounds(bounds, padding=(30, 30))
     return naive_map

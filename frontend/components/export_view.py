@@ -49,6 +49,7 @@ def render_export_tab(
     addresses: List[Optional[str]],
     ids: List[str],
     summary_context: dict[str, Any],
+    clock_offset_seconds: int = 0,
 ) -> None:
     """Render export tables and download controls for CSV schedules, JSON results, and HTML maps."""
     st.markdown("### Export Optimized Routes")
@@ -69,10 +70,10 @@ def render_export_tab(
                     "address": addresses[stop.node_index] or "",
                     "latitude": lat,
                     "longitude": lon,
-                    "eta": format_clock(stop.arrival_seconds),
+                    "eta": format_clock(stop.arrival_seconds, clock_offset_seconds),
                     "wait_seconds": stop.wait_seconds,
                     "service_seconds": stop.service_seconds,
-                    "departure": format_clock(stop.departure_seconds),
+                    "departure": format_clock(stop.departure_seconds, clock_offset_seconds),
                     "cumulative_load": stop.cumulative_loads[0] if stop.cumulative_loads else 0,
                     "status": "Assigned",
                 }

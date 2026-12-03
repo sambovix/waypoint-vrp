@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import time as dt_time
 import html
 from pathlib import Path
 import sys
@@ -7,6 +8,7 @@ from typing import Dict, List, Optional
 
 sys.path.append(str(Path(__file__).parent.parent))
 
+import pandas as pd
 import streamlit as st
 from streamlit_folium import st_folium
 
@@ -22,16 +24,26 @@ from backend.models import ProblemVariant, RoutingProblem, RoutingResult, Vehicl
 from backend.solver import VRPSolverError, compute_naive_distance, solve_routing
 from frontend.components.export_view import render_export_tab
 from frontend.components.fleet_editor import render_fleet_editor
-from frontend.components.map_view import build_naive_map, build_optimized_map
-from frontend.components.metrics_view import render_kpi_dashboard, render_route_details
+from frontend.components.map_view import (
+    build_naive_map,
+    build_optimized_map,
+    build_preview_map,
+)
+from frontend.components.metrics_view import (
+    render_kpi_dashboard,
+    render_route_details,
+    render_route_legend,
+)
 from frontend.components.state import (
     build_problem_from_delivery_data,
     build_problem_from_shipments,
     compute_inputs_signature,
     detect_countries,
     filter_by_country,
+    format_clock,
     get_demo_shipments_csv,
     recommend_fleet,
+    resolve_display_clock_offset,
 )
 
 VARIANT_LABELS: Dict[str, ProblemVariant] = {
@@ -44,9 +56,10 @@ VARIANT_LABELS: Dict[str, ProblemVariant] = {
 }
 
 st.set_page_config(
-    page_title="RouteOptim: Logistics Optimization Engine",
+    page_title="RouteOptim · Multi-Variant Logistics Optimizer",
     page_icon="🚚",
     layout="wide",
+    initial_sidebar_state="expanded",
 )
 
 st.markdown(
@@ -54,76 +67,251 @@ st.markdown(
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
+    :root {
+        --ro-bg: #F8FAFC;
+        --ro-surface: #FFFFFF;
+        --ro-border: #E2E8F0;
+        --ro-text: #0F172A;
+        --ro-muted: #64748B;
+        --ro-blue: #2563EB;
+        --ro-indigo: #4F46E5;
+        --ro-emerald: #059669;
+        --ro-slate: #475569;
+    }
+
     html, body, [class*="css"] {
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        color: #0F172A;
+        color: var(--ro-text);
     }
-    .main-header {
-        padding: 1.25rem 0 0.75rem 0;
-        border-bottom: 1px solid #E2E8F0;
-        margin-bottom: 1.5rem;
+
+    .stApp {
+        background-color: var(--ro-bg);
     }
+
+    .block-container {
+        padding-top: 1.5rem;
+        padding-bottom: 2.5rem;
+    }
+
+    section[data-testid="stSidebar"] {
+        background-color: #FFFFFF;
+        border-right: 1px solid var(--ro-border);
+    }
+
+    .hero-banner {
+        background: linear-gradient(135deg, #FFFFFF 0%, #EFF6FF 65%, #F0FDF4 100%);
+        border: 1px solid var(--ro-border);
+        border-radius: 12px;
+        padding: 1.35rem 1.6rem;
+        margin-bottom: 1.25rem;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    .hero-top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-bottom: 0.45rem;
+    }
+
     .main-title {
-        font-size: 2rem;
+        font-size: 1.85rem;
         font-weight: 700;
-        letter-spacing: -0.025em;
-        color: #0F172A;
-        margin-bottom: 0.35rem;
+        letter-spacing: -0.03em;
+        color: var(--ro-text);
+        line-height: 1.15;
     }
+
     .main-subtitle {
-        font-size: 0.95rem;
-        color: #64748B;
-        margin-bottom: 0.75rem;
+        font-size: 0.94rem;
+        color: var(--ro-slate);
+        margin-bottom: 0.7rem;
     }
+
+    .tag-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+    }
+
     .tag {
         display: inline-flex;
         align-items: center;
-        padding: 0.2rem 0.6rem;
-        border-radius: 6px;
-        font-size: 0.78rem;
-        font-weight: 500;
-        background-color: #F1F5F9;
-        color: #334155;
-        border: 1px solid #E2E8F0;
-        margin-right: 0.5rem;
-    }
-    .kpi-card {
-        background: #FFFFFF;
-        border: 1px solid #E2E8F0;
-        border-radius: 8px;
-        padding: 1.15rem;
-        box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
-        margin-bottom: 1rem;
-    }
-    .kpi-label {
-        font-size: 0.78rem;
+        padding: 0.22rem 0.65rem;
+        border-radius: 999px;
+        font-size: 0.75rem;
         font-weight: 600;
-        color: #64748B;
+        background-color: rgba(255, 255, 255, 0.85);
+        color: #1E3A8A;
+        border: 1px solid #BFDBFE;
+    }
+
+    .tag-green {
+        color: #065F46;
+        border-color: #A7F3D0;
+        background-color: #ECFDF5;
+    }
+
+    .config-summary {
+        background: var(--ro-surface);
+        border: 1px solid var(--ro-border);
+        border-left: 4px solid var(--ro-blue);
+        border-radius: 10px;
+        padding: 0.95rem 1.25rem;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+        margin-bottom: 1.15rem;
+    }
+
+    .config-header {
+        font-weight: 600;
+        font-size: 0.88rem;
         text-transform: uppercase;
         letter-spacing: 0.05em;
-        margin-bottom: 0.25rem;
+        color: var(--ro-muted);
+        margin-bottom: 0.35rem;
     }
+
+    .config-metrics {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem 1.4rem;
+        font-size: 0.9rem;
+        color: var(--ro-slate);
+    }
+
+    .kpi-card {
+        background: var(--ro-surface);
+        border: 1px solid var(--ro-border);
+        border-top: 3px solid var(--ro-slate);
+        border-radius: 10px;
+        padding: 1.05rem 1.15rem;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        margin-bottom: 0.9rem;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .kpi-card:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 10px rgba(15, 23, 42, 0.06);
+    }
+
+    .kpi-blue { border-top-color: var(--ro-blue); }
+    .kpi-emerald { border-top-color: var(--ro-emerald); }
+    .kpi-indigo { border-top-color: var(--ro-indigo); }
+    .kpi-slate { border-top-color: var(--ro-slate); }
+
+    .kpi-label {
+        font-size: 0.74rem;
+        font-weight: 600;
+        color: var(--ro-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        margin-bottom: 0.35rem;
+    }
+
     .kpi-value {
-        font-size: 1.5rem;
+        font-size: 1.52rem;
         font-weight: 700;
-        color: #0F172A;
+        color: var(--ro-text);
+        font-variant-numeric: tabular-nums;
+        line-height: 1.2;
+        margin-bottom: 0.45rem;
     }
-    .kpi-delta {
-        font-size: 0.82rem;
-        font-weight: 500;
-        color: #10B981;
-        margin-top: 0.2rem;
+
+    .kpi-pill {
+        display: inline-block;
+        padding: 0.16rem 0.55rem;
+        border-radius: 999px;
+        font-size: 0.76rem;
+        font-weight: 600;
     }
-    .config-summary {
-        background: #FFFFFF;
-        border: 1px solid #E2E8F0;
+
+    .kpi-pill-positive {
+        background-color: #ECFDF5;
+        color: #059669;
+    }
+
+    .kpi-pill-info {
+        background-color: #EFF6FF;
+        color: #1D4ED8;
+    }
+
+    .kpi-pill-neutral {
+        background-color: #F1F5F9;
+        color: #475569;
+    }
+
+    .route-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-bottom: 0.75rem;
+        padding: 0.65rem 0.85rem;
+        background: var(--ro-surface);
+        border: 1px solid var(--ro-border);
+        border-radius: 10px;
+    }
+
+    .route-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.25rem 0.65rem;
+        border-radius: 999px;
+        font-size: 0.8rem;
+        color: var(--ro-text);
+        background: #F8FAFC;
+        border: 1px solid var(--ro-border);
+    }
+
+    .route-chip-warn {
+        background: #FEF2F2;
+        border-color: #FECACA;
+        color: #991B1B;
+    }
+
+    .route-dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 999px;
+        display: inline-block;
+    }
+
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 0.4rem;
+        background-color: #F1F5F9;
+        padding: 0.3rem;
+        border-radius: 10px;
+        border: 1px solid var(--ro-border);
+    }
+
+    .stTabs [data-baseweb="tab"] {
         border-radius: 8px;
-        padding: 1.15rem;
-        box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
-        margin-bottom: 1rem;
+        padding: 0.45rem 1rem;
+        font-weight: 600;
+        font-size: 0.86rem;
+        color: var(--ro-slate);
     }
+
+    .stTabs [aria-selected="true"] {
+        background-color: #FFFFFF !important;
+        color: var(--ro-blue) !important;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    .stTabs [data-baseweb="tab-highlight"] {
+        display: none;
+    }
+
+    iframe {
+        border-radius: 10px;
+        border: 1px solid var(--ro-border);
+    }
+
     .stButton > button {
-        border-radius: 6px;
+        border-radius: 8px;
         font-weight: 600;
         font-size: 0.9rem;
     }
@@ -134,13 +322,17 @@ st.markdown(
 
 st.markdown(
     """
-<div class="main-header">
-    <div class="main-title">RouteOptim</div>
-    <div class="main-subtitle">Multi-variant Vehicle Routing Optimization Platform (OR-Tools & OpenStreetMap).</div>
-    <div>
-        <span class="tag">TSP / CVRP / VRPTW</span>
-        <span class="tag">MDHVRPTW / PDPTW</span>
-        <span class="tag">Supply Chain & Scope 1 ESG</span>
+<div class="hero-banner">
+    <div class="hero-top">
+        <div class="main-title">RouteOptim</div>
+        <div class="tag-row">
+            <span class="tag">TSP · CVRP · VRPTW</span>
+            <span class="tag">MDHVRPTW · PDPTW</span>
+            <span class="tag tag-green">GHG Scope 1 Analytics</span>
+        </div>
+    </div>
+    <div class="main-subtitle">
+        Multi-variant Vehicle Routing & Fleet Dispatch Platform powered by Google OR-Tools and OpenStreetMap.
     </div>
 </div>
 """,
@@ -212,6 +404,11 @@ with st.sidebar.expander("Supply Chain & Cost Parameters", expanded=False):
         value=40.0,
         step=5.0,
     )
+    route_start_clock = st.time_input(
+        "Default route start (TSP/CVRP)",
+        value=dt_time(8, 0),
+        help="Clock reference used for ETA display when CSV omits time windows.",
+    )
     fuel_l_per_100km = st.number_input(
         "Fuel consumption (L/100km)",
         min_value=1.0,
@@ -244,6 +441,38 @@ with st.sidebar.expander("Solver Controls", expanded=False):
     )
     use_soft_tw = st.checkbox("Use soft upper time windows", value=False)
     soft_tw_penalty = 10 if use_soft_tw else None
+
+default_start_seconds = route_start_clock.hour * 3600 + route_start_clock.minute * 60
+
+
+def _render_pre_solve_preview(
+    locations: List[tuple[float, float]],
+    addresses: List[Optional[str]],
+    ids: List[str],
+    depot_indices: List[int],
+    preview_df: pd.DataFrame,
+    demands: Optional[List[int]] = None,
+    prompt_message: str = "Adjust parameters in the sidebar, then click Optimize Routes.",
+) -> None:
+    st.info(prompt_message)
+    preview_map = build_preview_map(
+        locations=locations,
+        addresses=addresses,
+        ids=ids,
+        depot_indices=depot_indices,
+        demands=demands,
+    )
+    t_map, t_data = st.tabs(["Network Preview Map", "Loaded Dataset"])
+    with t_map:
+        st_folium(
+            preview_map,
+            use_container_width=True,
+            height=460,
+            key="preview_map",
+            returned_objects=[],
+        )
+    with t_data:
+        st.dataframe(preview_df, use_container_width=True)
 
 
 def _run_and_display(
@@ -299,9 +528,19 @@ def _run_and_display(
         for v, sched in zip(problem.vehicles, result.routes)
         if any(s.kind in ("job", "pickup", "delivery") for s in sched.stops)
     )
-
     has_explicit_fleet_rates = any(
         v.cost_per_km is not None or v.fixed_cost > 0.0 for v in problem.vehicles
+    )
+
+    has_explicit_tw = (
+        any(j.time_windows for j in problem.jobs)
+        or any(s.pickup.time_windows or s.delivery.time_windows for s in problem.shipments)
+        or any(v.time_window is not None for v in problem.vehicles)
+    )
+    clock_offset_s = resolve_display_clock_offset(
+        result.routes,
+        has_explicit_tw=has_explicit_tw,
+        default_start_seconds=default_start_seconds,
     )
 
     impact = compute_supply_chain_impact(
@@ -350,8 +589,11 @@ def _run_and_display(
         depot_indices=depot_indices,
         demands=demands,
         dropped_node_indices=dropped_node_reasons,
+        clock_offset_seconds=clock_offset_s,
+        include_alt_layer=True,
     )
-    # Direct tile.openstreetmap.org blocks file:// origins with 403; use OSM-backed CartoDB Voyager for HTML export.
+    # Use OSM-backed CartoDB Voyager in standalone HTML exports because tile.openstreetmap.org
+    # returns 403 when opened directly via file:// in browsers.
     export_map = build_optimized_map(
         locations=locs,
         addresses=addresses,
@@ -361,8 +603,11 @@ def _run_and_display(
         demands=demands,
         dropped_node_indices=dropped_node_reasons,
         tiles="CartoDB voyager",
+        clock_offset_seconds=clock_offset_s,
+        include_alt_layer=False,
     )
 
+    cap_by_vehicle = {v.id: v.capacities[0] for v in problem.vehicles}
     tabs = (
         ["Optimized Routes", "Naive Baseline", "Route Details", "Export"]
         if impact.baseline_comparable and naive_order
@@ -371,6 +616,7 @@ def _run_and_display(
     tab_objs = st.tabs(tabs)
 
     with tab_objs[0]:
+        render_route_legend(result=result, vehicle_capacities=cap_by_vehicle)
         st_folium(opt_map, use_container_width=True, height=580, key="opt_map", returned_objects=[])
 
     if impact.baseline_comparable and naive_order:
@@ -390,13 +636,13 @@ def _run_and_display(
         details_tab, export_tab = tab_objs[1], tab_objs[2]
 
     with details_tab:
-        cap_by_vehicle = {v.id: v.capacities[0] for v in problem.vehicles}
         render_route_details(
             result=result,
             addresses=addresses,
             ids=ids,
             vehicle_capacities=cap_by_vehicle,
             currency=currency,
+            clock_offset_seconds=clock_offset_s,
         )
 
     with export_tab:
@@ -408,6 +654,7 @@ def _run_and_display(
             addresses=addresses,
             ids=ids,
             summary_context=summary_context,
+            clock_offset_seconds=clock_offset_s,
         )
 
 
@@ -439,11 +686,11 @@ if variant == "pdptw":
     st.markdown(
         f"""
         <div class="config-summary">
-            <div style="font-weight:600; font-size:1.05rem; margin-bottom:0.4rem;">Active PDPTW Configuration</div>
-            <div style="font-size:0.9rem; color:#475569;">
-                <b>Shipments:</b> {len(shipments_records)} paired orders &nbsp;|&nbsp;
-                <b>Total Cargo:</b> {sum(r.amount for r in shipments_records)}u &nbsp;|&nbsp;
-                <b>Fleet:</b> {len(vehicles)} vehicles
+            <div class="config-header">Active PDPTW Configuration</div>
+            <div class="config-metrics">
+                <span><b>Shipments:</b> {len(shipments_records)} paired orders</span>
+                <span><b>Total Cargo:</b> {sum(r.amount for r in shipments_records)}u</span>
+                <span><b>Fleet:</b> {len(vehicles)} vehicles</span>
             </div>
         </div>
         """,
@@ -467,9 +714,6 @@ if variant == "pdptw":
 
     if st.button("Optimize Shipments", type="primary", use_container_width=True):
         st.session_state.pdp_solve_ready = True
-    if not st.session_state.get("pdp_solve_ready", False):
-        st.info("Review the fleet table above and click Optimize Shipments.")
-        st.stop()
 
     problem, addresses, ids = build_problem_from_shipments(
         depot_location=(depot_lat, depot_lon),
@@ -482,6 +726,30 @@ if variant == "pdptw":
         allow_drops=bool(allow_drops),
         soft_tw_penalty=soft_tw_penalty,
     )
+
+    if not st.session_state.get("pdp_solve_ready", False):
+        preview_df = pd.DataFrame(
+            [
+                {
+                    "ID": rec.id,
+                    "Amount": rec.amount,
+                    "Pickup": rec.pickup_address or f"{rec.pickup_location[0]:.4f}, {rec.pickup_location[1]:.4f}",
+                    "Delivery": rec.delivery_address or f"{rec.delivery_location[0]:.4f}, {rec.delivery_location[1]:.4f}",
+                    "Skills": ", ".join(rec.skills) or "—",
+                }
+                for rec in shipments_records
+            ]
+        )
+        _render_pre_solve_preview(
+            locations=[(loc.latitude, loc.longitude) for loc in problem.locations],
+            addresses=addresses,
+            ids=ids,
+            depot_indices=[0],
+            preview_df=preview_df,
+            prompt_message="Review the fleet table and shipment network below, then click Optimize Shipments.",
+        )
+        st.stop()
+
     _run_and_display(
         problem=problem,
         addresses=addresses,
@@ -506,7 +774,7 @@ except DataLoadError as err:
     st.stop()
 
 available_countries = detect_countries(full_data)
-st.sidebar.header("2. Region Filter")
+st.sidebar.header("2. Region & Depots")
 
 if available_countries:
     selected_country: Optional[str] = st.sidebar.selectbox(
@@ -532,7 +800,6 @@ filtered_svc = [full_data.service_seconds[i] for i in valid_indices] if full_dat
 filtered_prio = [full_data.priorities[i] for i in valid_indices] if full_data.priorities else []
 filtered_skills = [full_data.skills[i] for i in valid_indices] if full_data.skills else []
 
-st.sidebar.header("3. Depots & Stops")
 if variant == "mdhvrptw":
     selected_depot_indices = st.sidebar.multiselect(
         "Active depots",
@@ -589,7 +856,7 @@ total_demand = sum(delivery_data.demands[len(local_depot_indices):])
 rec_vehicles, rec_capacity = recommend_fleet(total_demand, max(1, total_stops))
 
 vehicles: List[VehicleSpec] = []
-st.sidebar.header("4. Fleet Configuration")
+st.sidebar.header("3. Fleet Configuration")
 
 if variant == "tsp":
     open_tsp = st.sidebar.checkbox("Open tour (no return to depot)", value=False)
@@ -646,18 +913,20 @@ else:
 total_fleet_capacity = sum(v.capacities[0] for v in vehicles)
 country_label = selected_country or "All"
 safe_country_label = html.escape(country_label)
-safe_depot_label = html.escape(", ".join(delivery_data.addresses[i] or delivery_data.ids[i] for i in local_depot_indices))
+safe_depot_label = html.escape(
+    ", ".join(delivery_data.addresses[i] or delivery_data.ids[i] for i in local_depot_indices)
+)
 
 st.markdown(
     f"""
 <div class="config-summary">
-    <div style="font-weight:600; font-size:1.05rem; margin-bottom:0.4rem;">Active Configuration</div>
-    <div style="font-size:0.9rem; color:#475569;">
-        <b>Region:</b> {safe_country_label} &nbsp;|&nbsp;
-        <b>Depot(s):</b> {safe_depot_label} &nbsp;|&nbsp;
-        <b>Stops:</b> {total_stops} &nbsp;|&nbsp;
-        <b>Total demand:</b> {total_demand}u &nbsp;|&nbsp;
-        <b>Fleet Capacity:</b> {len(vehicles)} vehicles ({total_fleet_capacity}u total)
+    <div class="config-header">Active Network Configuration</div>
+    <div class="config-metrics">
+        <span><b>Region:</b> {safe_country_label}</span>
+        <span><b>Depot(s):</b> {safe_depot_label}</span>
+        <span><b>Stops:</b> {total_stops}</span>
+        <span><b>Demand:</b> {total_demand}u</span>
+        <span><b>Fleet:</b> {len(vehicles)} vehicles ({total_fleet_capacity}u total)</span>
     </div>
 </div>
 """,
@@ -691,7 +960,32 @@ if solve_clicked:
     st.session_state.stop_flow_ready = True
 
 if not st.session_state.get("stop_flow_ready", False):
-    st.info("Configure fleet parameters, then click Optimize Routes.")
+    preview_rows = []
+    for idx, stop_id in enumerate(delivery_data.ids):
+        tw_val = delivery_data.time_windows[idx] if delivery_data.time_windows else None
+        tw_str = (
+            f"{format_clock(tw_val.start_seconds)}-{format_clock(tw_val.end_seconds)}"
+            if tw_val is not None
+            else "Flexible"
+        )
+        preview_rows.append(
+            {
+                "Role": "Depot" if idx in local_depot_indices else "Customer",
+                "ID": stop_id,
+                "Address": delivery_data.addresses[idx] or "—",
+                "Demand (u)": delivery_data.demands[idx],
+                "Time Window": tw_str,
+                "Skills": ", ".join(delivery_data.skills[idx]) if delivery_data.skills and delivery_data.skills[idx] else "—",
+            }
+        )
+    _render_pre_solve_preview(
+        locations=delivery_data.locations,
+        addresses=delivery_data.addresses,
+        ids=delivery_data.ids,
+        depot_indices=local_depot_indices,
+        preview_df=pd.DataFrame(preview_rows),
+        demands=delivery_data.demands,
+    )
     st.stop()
 
 problem = build_problem_from_delivery_data(
