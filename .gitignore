@@ -33,6 +33,13 @@ venv.bak/
 .env.local
 .env.*.local
 
+# Test & lint caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
 # Agent configuration & internal development artifacts
 AGENTS.md
 implementation_plan.md
@@ -42,6 +49,7 @@ task.md
 .agents/
 .gemini/
 *.log
+docs/*mockup*
 
 # IDE & OS
 .vscode/

@@ -1,4 +1,4 @@
-# RouteOptim: Capacitated Vehicle Routing Problem (CVRP) Solver
+# RouteOptim: Multi-Variant Vehicle Routing Optimization
 
 [![CI](https://github.com/sambovix/waypoint-vrp/actions/workflows/ci.yml/badge.svg)](https://github.com/sambovix/waypoint-vrp/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue.svg)](https://www.python.org/)
@@ -6,7 +6,7 @@
 [![OR-Tools](https://img.shields.io/badge/Solver-Google%20OR--Tools-orange.svg)](https://developers.google.com/optimization)
 [![Streamlit](https://img.shields.io/badge/Frontend-Streamlit-FF4B4B.svg)](https://streamlit.io/)
 
-> **RouteOptim** is an open-source decision-support system for last-mile logistics optimization. Powered by **Google OR-Tools** metaheuristic search, it solves the Capacitated Vehicle Routing Problem to compute distance-optimal delivery schedules while quantifying fuel savings, CO₂ emissions reduction, and operating cost impact.
+> **RouteOptim** is an open-source decision-support system for last-mile and middle-mile logistics optimization. Powered by **Google OR-Tools**, it solves **TSP**, **CVRP**, **VRPTW**, **MDHVRPTW**, and **PDPTW** instances over a unified domain schema while quantifying fuel savings, Scope 1 CO₂ impact, and operating cost economics.
 
 Built by [**Mohamed Abderrahmane AYATI**](https://devaultos.me) | Master's student in Supply Chain Management, passionate about building at the intersection of **Operations Research**, **AI**, and **Supply Chain Digitalization**.
 
@@ -40,15 +40,16 @@ Built by [**Mohamed Abderrahmane AYATI**](https://devaultos.me) | Master's stude
 
 Last-mile delivery represents up to **53% of total logistics costs** ([Capgemini Research Institute](https://www.capgemini.com/)). Without algorithmic dispatching, sequential or manual routing leads to overlapping vehicle paths, underutilized fleet capacity, excess fuel burn, and higher Scope 1 carbon emissions.
 
-RouteOptim solves the **Capacitated Vehicle Routing Problem (CVRP)**:
+RouteOptim models classic and industrial routing variants through one OR-Tools engine:
 
-| Property | Description |
+| Variant | Capabilities |
 |---|---|
-| **Objective** | Minimize total fleet travel distance |
-| **Depot constraint** | Every route starts and ends at a central distribution hub |
-| **Capacity constraint** | Total customer demand on any route ≤ vehicle max capacity ($Q_k$) |
-| **Assignment constraint** | Each customer is visited exactly once by exactly one vehicle |
-| **Disjunction penalty** | Controlled stop-dropping when fleet is over-constrained |
+| **TSP** | Single-vehicle shortest closed or open tour (capacity unconstrained) |
+| **CVRP** | Homogeneous multi-vehicle dispatching constrained by vehicle capacities |
+| **VRPTW** | Single/multiple customer time windows, service times, driver breaks, and shift windows |
+| **MDHVRPTW** | Multiple start/end depots, open trips, heterogeneous capacities, fixed/km costs, vehicle skills |
+| **PDPTW** | Paired pickup-and-delivery shipments with precedence, same-vehicle coupling, and time windows |
+| **Supply Chain Analytics** | Configurable road circuity multiplier, average speed, fuel burn, Scope 1 CO₂, multi-currency |
 
 ```mermaid
 flowchart LR
@@ -75,22 +76,25 @@ flowchart LR
 ## 📁 Project Structure
 
 ```
-RouteOptim/
+waypoint-vrp/
 ├── backend/
-│   ├── analytics.py          # Supply chain, fuel, CO₂ KPI engine
-│   ├── app.py                # FastAPI REST API endpoint
-│   ├── data_loader.py        # CSV validation & Nominatim geocoder
-│   ├── distance_matrix.py    # Haversine distance matrix generator
-│   └── solver.py             # Google OR-Tools CVRP solver
+│   ├── analytics.py          # Supply chain, fuel, CO₂, and cost model
+│   ├── app.py                # FastAPI endpoints (POST /solve, POST /optimize)
+│   ├── data_loader.py        # CSV validation (stops & shipments) & Nominatim geocoding
+│   ├── distance_matrix.py    # Haversine + circuity matrix and travel duration calculator
+│   ├── models.py             # Canonical Pydantic domain schema (RoutingProblem / RoutingResult)
+│   └── solver.py             # Unified Google OR-Tools solver (TSP, CVRP, VRPTW, MDHVRPTW, PDPTW)
 ├── frontend/
+│   ├── components/           # State, fleet editor, Folium maps, KPIs, exports
 │   └── app.py                # Streamlit interactive dashboard
 ├── data/
-│   └── sample_deliveries.csv # Multi-country benchmark (97 stops, 10 countries)
-├── tests/                    # Automated pytest test suite (15 tests)
-├── docs/                     # Screenshots & demo assets
-├── .github/workflows/ci.yml  # GitHub Actions CI pipeline
-├── Dockerfile                # Containerized deployment
-├── requirements.txt
+│   └── sample_deliveries.csv # Multi-country benchmark (96 stops across 10 countries)
+├── tests/                    # Automated pytest unit & integration suite (31 tests)
+├── docs/                     # Screenshots & visual assets
+├── .github/workflows/ci.yml  # GitHub Actions CI pipeline (ruff, mypy, pytest, docker)
+├── Dockerfile                # Hardened non-root container image
+├── requirements.txt          # Runtime dependencies
+├── requirements-dev.txt      # Lint, type-check, and test dependencies
 ├── CONTRIBUTING.md
 ├── LICENSE (MIT)
 └── README.md
@@ -105,7 +109,7 @@ RouteOptim/
 ```bash
 # Clone the repository
 git clone https://github.com/sambovix/waypoint-vrp.git
-cd RouteOptim
+cd waypoint-vrp
 
 # Create and activate virtual environment
 python -m venv .venv
@@ -133,7 +137,9 @@ docker run -p 8501:8501 routeoptim
 uvicorn backend.app:app --host 0.0.0.0 --port 8000
 ```
 
-API docs at **http://localhost:8000/docs**.
+API docs at **http://localhost:8000/docs**:
+- `POST /solve`: multipart CSV upload for homogeneous CVRP
+- `POST /optimize`: structured JSON payload supporting `tsp`, `cvrp`, `vrptw`, `mdhvrptw`, and `pdptw`
 
 ---
 
@@ -167,11 +173,17 @@ D02,"Belouizdad, Alger",8
 | `id` | ✅ | Unique identifier for each stop (depot must be first row or selected) |
 | `latitude` | ✅* | GPS latitude (-90 to 90) |
 | `longitude` | ✅* | GPS longitude (-180 to 180) |
-| `demand` | ✅ | Units of goods to deliver (depot must be `0`) |
+| `demand` | ✅ | Non-negative units to deliver (depot must be `0`) |
 | `address` | ✅* | Physical address for Nominatim geocoding |
 | `country` | ❌ | Enables region filtering in the sidebar |
+| `tw_start`, `tw_end` | ❌ | Optional service time window (`HH:MM` or integer minutes) |
+| `service_minutes` | ❌ | Optional service dwell time in minutes |
+| `priority` | ❌ | Optional integer priority (`1`–`10000`, default `100`) |
+| `skills` | ❌ | Optional required vehicle skills (`;` or `|` separated) |
 
 *\*Either `latitude`+`longitude` or `address` is required. Both can coexist.*
+
+For **PDPTW**, paired shipment CSV files expect `id`, `amount`, pickup/delivery coordinates or addresses, and optional `pickup_tw_*` / `delivery_tw_*` / `skills` columns.
 
 ### 2. Configuring the Optimization
 
@@ -242,10 +254,11 @@ Where $R = 6{,}371$ km (Earth's mean radius).
 ## 🧪 Running Tests
 
 ```bash
-pytest -v
+pip install -r requirements-dev.txt
+pytest -v --cov=backend
 ```
 
-The test suite validates distance matrix properties, solver constraint satisfaction, CSV error handling, supply chain formulas, and API endpoints.
+The automated test suite validates matrix properties, solver invariants across all five variants (TSP, CVRP, VRPTW, MDHVRPTW, PDPTW), CSV parsing and mocked Nominatim geocoding, Supply Chain formulas, XSS escaping, and REST endpoints.
 
 ---
 

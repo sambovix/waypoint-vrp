@@ -7,7 +7,7 @@ Thank you for your interest in contributing to **RouteOptim**!
 1. **Clone the repository**:
    ```bash
    git clone https://github.com/sambovix/waypoint-vrp.git
-   cd RouteOptim
+   cd waypoint-vrp
    ```
 
 2. **Create and activate a virtual environment**:
@@ -18,7 +18,7 @@ Thank you for your interest in contributing to **RouteOptim**!
 
 3. **Install dependencies**:
    ```bash
-   pip install -r requirements.txt
+   pip install -r requirements-dev.txt
    ```
 
 4. **Run the application**:
