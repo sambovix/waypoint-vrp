@@ -17,22 +17,22 @@ Built by [**Mohamed Abderrahmane AYATI**](https://devaultos.me) | Master's stude
 ### KPI Dashboard: Logistics & ESG Impact Metrics
 
 ![RouteOptim KPI Dashboard](docs/demo_kpis.png)
-*Real-time distance comparison, fuel savings (litres), CO₂ emissions avoided (GHG Protocol Scope 1), and operating cost reduction.*
+*Logistics and GHG Protocol Scope 1 cards with road circuity assumptions, fleet utilization, fuel savings, CO₂ reduction, and operating cost impact.*
 
 ### Optimized Multi-Vehicle Route Map: Algiers, Algeria
 
 ![RouteOptim Optimized Routes Map](docs/demo_full_view.png)
-*Color-coded vehicle routes radiating from Place des Martyrs depot across 19 delivery points in Greater Algiers, with interactive tooltips showing per-stop demand and cumulative vehicle payload.*
+*Color-coded vehicle routes with numbered stop sequence badges, compact route legend chips, interactive schedule tooltips, and layer switching.*
 
 ### Naive vs. Optimized Side-by-Side
 
 ![Naive Baseline Comparison](docs/demo_naive.png)
-*Naive sequential single-vehicle routing (before optimization), used as the baseline to quantify distance and cost savings.*
+*Sequential single-vehicle routing baseline (when directly comparable) used to quantify distance, fuel, CO₂, and cost savings.*
 
 ### Route Details: Vehicle Itineraries & Payload Tracking
 
 ![Route Details](docs/demo_details.png)
-*Stop-by-stop itinerary per vehicle with cumulative demand load tracking to verify capacity constraint satisfaction.*
+*Stop-by-stop vehicle itinerary with ETA/wait/service/departure timing, payload utilization bars, and unassigned task diagnostics.*
 
 ---
 
@@ -91,7 +91,7 @@ waypoint-vrp/
 │   └── sample_deliveries.csv # Multi-country benchmark (96 stops across 10 countries)
 ├── tests/                    # Automated pytest unit & integration suite (31 tests)
 ├── docs/                     # Screenshots & visual assets
-├── .github/workflows/ci.yml  # GitHub Actions CI pipeline (ruff, mypy, pytest, docker)
+├── .github/workflows/ci.yml  # GitHub Actions CI pipeline
 ├── Dockerfile                # Hardened non-root container image
 ├── requirements.txt          # Runtime dependencies
 ├── requirements-dev.txt      # Lint, type-check, and test dependencies
@@ -191,25 +191,27 @@ In the Streamlit sidebar:
 
 | Parameter | What It Controls | Tips |
 |---|---|---|
-| **Country Selection** | Filters stops by region | Useful for multi-country datasets |
-| **Origin Depot** | Starting/ending point for all vehicles | Choose your warehouse or distribution center |
-| **Customize Delivery Stops** | Select specific stops to include | Leave empty to use all stops |
-| **Fleet Size** | Number of vehicles available | RouteOptim suggests an optimal fleet size |
-| **Vehicle Capacity** | Max units each vehicle can carry | Must be ≥ largest single stop demand |
-| **Solver Time Budget** | How long OR-Tools searches for a better solution | Longer = potentially better routes (5-60 seconds) |
+| **Problem Variant** | Selects `Auto`, `TSP`, `CVRP`, `VRPTW`, `MDHVRPTW`, or `PDPTW` | `Auto` adapts dynamically to columns in your CSV |
+| **Region & Depots** | Country filter + single or multi-depot selection | Multi-depot enables per-vehicle fleet table editing |
+| **Customize Delivery Stops** | Select specific stops to include | Leave empty to include all stops in the region |
+| **Fleet Configuration** | Vehicle count, capacity, shifts, skills, and fixed/km costs | Interactive `data_editor` unlocks in MDHVRPTW and PDPTW |
+| **Supply Chain & Cost** | Road circuity factor (`1.30` default), speed (`40 km/h`), route start clock, fuel, CO₂, currency | Adjust assumptions live before or between runs |
+| **Solver Controls** | Search budget (`1–60s`), `allow_drops`, soft time windows | Unassign infeasible tasks cleanly with clear reasons |
+
+Before solving, RouteOptim displays a **Network Preview Map** and **Loaded Dataset** table so you can inspect stops and demands visually.
 
 ### 3. Understanding the Results
 
-After clicking **Optimize Routes**, RouteOptim displays:
+After clicking **Optimize**, RouteOptim displays:
 
 | Panel | What It Shows |
 |---|---|
-| **Logistics KPIs** | Naive vs. optimized distance, % reduction, fleet utilization |
-| **Supply Chain Impact** | Fuel saved (L), CO₂ avoided (kg), operating cost savings ($) |
-| **Optimized Routes Map** | Interactive Folium map with color-coded vehicle paths |
-| **Naive Baseline Map** | Unoptimized sequential route for visual comparison |
-| **Route Details** | Stop-by-stop itinerary per vehicle with cumulative demand |
-| **Export** | Download route schedule (CSV) or interactive map (HTML) |
+| **Logistics KPIs** | Baseline vs. optimized distance, reduction %, fleet utilization |
+| **Supply Chain Impact** | Fuel impact (L), Scope 1 CO₂ (kg), operating economics in chosen currency |
+| **Optimized Routes Map** | Numbered stop badges, color-coded route legend chips, layer control, unassigned markers |
+| **Naive Baseline Map** | Sequential single-vehicle route when baseline comparison applies |
+| **Route Details** | Payload utilization bars + ETA, wait, service, departure, and load per stop |
+| **Export** | Route schedule CSV, standalone offline-compatible HTML map, and structured JSON output |
 
 ### 4. Customizing for Your Business
 
