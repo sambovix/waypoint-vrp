@@ -12,7 +12,12 @@ from backend.models import (
 )
 from backend.solver import solve_routing
 from frontend.components.export_view import build_standalone_map_html
-from frontend.components.map_view import build_optimized_map, build_preview_map
+from frontend.components.map_view import (
+    EXPORT_TILE_ATTR,
+    EXPORT_TILE_URL,
+    build_optimized_map,
+    build_preview_map,
+)
 from frontend.components.state import (
     compute_inputs_signature,
     detect_countries,
@@ -279,9 +284,10 @@ def test_frontend_helpers_and_xss_escaping() -> None:
         depot_indices=[0],
         demands=data.demands,
     )
-    rendered = fmap.get_root().render()
-    assert "<script>alert(1)</script>" not in rendered
-    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in rendered
+    live_rendered = fmap.get_root().render()
+    assert "<script>alert(1)</script>" not in live_rendered
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in live_rendered
+    assert "cartocdn.com" not in live_rendered
 
     export_fmap = build_optimized_map(
         locations=data.locations,
@@ -290,11 +296,12 @@ def test_frontend_helpers_and_xss_escaping() -> None:
         result=res,
         depot_indices=[0],
         demands=data.demands,
-        tiles="CartoDB voyager",
-        include_alt_layer=False,
+        tiles=EXPORT_TILE_URL,
+        attr=EXPORT_TILE_ATTR,
     )
     export_html = build_standalone_map_html(export_fmap).decode("utf-8")
-    assert "basemaps.cartocdn.com" in export_html
+    assert "server.arcgisonline.com" in export_html
+    assert "cartocdn.com" not in export_html
     assert "tile.openstreetmap.org" not in export_html
 
     preview = build_preview_map(

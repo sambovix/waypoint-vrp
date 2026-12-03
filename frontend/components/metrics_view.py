@@ -19,7 +19,7 @@ def render_kpi_dashboard(
     fuel_l_per_100km: float,
     circuity_factor: float,
 ) -> None:
-    """Render logistics efficiency and ESG KPI cards with semantic badges."""
+    """Render quiet, legible logistics and environmental performance metrics."""
     opt_dist_km = result.total_distance_m / 1000.0
     active_vehicles = sum(
         1 for route in result.routes if any(s.kind in ("job", "pickup", "delivery") for s in route.stops)
@@ -36,16 +36,16 @@ def render_kpi_dashboard(
             else "N/A"
         )
         baseline_sub = (
-            f"Road factor x{circuity_factor:.2f}"
+            f"Circuity x{circuity_factor:.2f}"
             if impact.baseline_comparable
-            else "Topology non-comparable"
+            else "Topology differs"
         )
         st.markdown(
             f"""
-            <div class="kpi-card kpi-slate">
+            <div class="kpi-card">
                 <div class="kpi-label">Sequential Baseline</div>
                 <div class="kpi-value">{baseline_val}</div>
-                <div class="kpi-pill kpi-pill-neutral">{baseline_sub}</div>
+                <div class="kpi-sub">{baseline_sub}</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -54,10 +54,10 @@ def render_kpi_dashboard(
     with k2:
         st.markdown(
             f"""
-            <div class="kpi-card kpi-blue">
+            <div class="kpi-card">
                 <div class="kpi-label">Optimized Distance ({variant_badge})</div>
                 <div class="kpi-value">{opt_dist_km:,.1f} km</div>
-                <div class="kpi-pill kpi-pill-info">Drive Time: {format_duration(result.total_duration_seconds)}</div>
+                <div class="kpi-sub">Total time: {format_duration(result.total_duration_seconds)}</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -65,27 +65,27 @@ def render_kpi_dashboard(
 
     with k3:
         if not impact.baseline_comparable:
-            pill_cls = "kpi-pill-neutral"
-            delta_text = "Baseline N/A"
+            sub_cls = "kpi-sub"
+            delta_text = "Not directly comparable"
             pct_text = "—"
         elif impact.distance_saved_km > 0.0:
-            pill_cls = "kpi-pill-positive"
+            sub_cls = "kpi-sub kpi-sub-pos"
             delta_text = f"-{impact.distance_saved_km:,.1f} km saved"
             pct_text = f"-{impact.distance_savings_pct:.1f}%"
         else:
-            pill_cls = "kpi-pill-neutral"
+            sub_cls = "kpi-sub"
             delta_text = (
                 "Multi-vehicle split required"
                 if active_vehicles > 1
-                else "Matches naive baseline"
+                else "Matches baseline"
             )
             pct_text = "0.0%"
         st.markdown(
             f"""
-            <div class="kpi-card kpi-emerald">
+            <div class="kpi-card">
                 <div class="kpi-label">Distance Reduction</div>
                 <div class="kpi-value">{pct_text}</div>
-                <div class="kpi-pill {pill_cls}">{delta_text}</div>
+                <div class="{sub_cls}">{delta_text}</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -95,10 +95,10 @@ def render_kpi_dashboard(
         util_pct = (active_vehicles / total_vehicles * 100.0) if total_vehicles > 0 else 0.0
         st.markdown(
             f"""
-            <div class="kpi-card kpi-indigo">
+            <div class="kpi-card">
                 <div class="kpi-label">Fleet Utilization</div>
                 <div class="kpi-value">{active_vehicles} / {total_vehicles}</div>
-                <div class="kpi-pill kpi-pill-neutral">{util_pct:.0f}% dispatched</div>
+                <div class="kpi-sub">{util_pct:.0f}% active vehicles</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -111,13 +111,13 @@ def render_kpi_dashboard(
             if impact.baseline_comparable
             else f"{impact.total_fuel_litres:,.1f} L total"
         )
-        fuel_pill = "kpi-pill-positive" if impact.baseline_comparable and impact.fuel_saved_litres > 0 else "kpi-pill-neutral"
+        fuel_cls = "kpi-sub kpi-sub-pos" if impact.baseline_comparable and impact.fuel_saved_litres > 0 else "kpi-sub"
         st.markdown(
             f"""
-            <div class="kpi-card kpi-emerald">
-                <div class="kpi-label">Fuel Impact</div>
+            <div class="kpi-card">
+                <div class="kpi-label">Fuel Consumption</div>
                 <div class="kpi-value">{fuel_primary}</div>
-                <div class="kpi-pill {fuel_pill}">Model @ {fuel_l_per_100km:.1f} L/100km</div>
+                <div class="{fuel_cls}">Est. @ {fuel_l_per_100km:.1f} L/100km</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -125,17 +125,17 @@ def render_kpi_dashboard(
 
     with sc2:
         co2_primary = (
-            f"{impact.co2_emissions_avoided_kg:,.1f} kg saved"
+            f"{impact.co2_emissions_avoided_kg:,.1f} kg avoided"
             if impact.baseline_comparable
-            else f"{impact.total_co2_kg:,.1f} kg Scope 1"
+            else f"{impact.total_co2_kg:,.1f} kg emitted"
         )
-        co2_pill = "kpi-pill-positive" if impact.baseline_comparable and impact.co2_emissions_avoided_kg > 0 else "kpi-pill-neutral"
+        co2_cls = "kpi-sub kpi-sub-pos" if impact.baseline_comparable and impact.co2_emissions_avoided_kg > 0 else "kpi-sub"
         st.markdown(
             f"""
-            <div class="kpi-card kpi-emerald">
-                <div class="kpi-label">Carbon Footprint</div>
+            <div class="kpi-card">
+                <div class="kpi-label">CO2 Emissions</div>
                 <div class="kpi-value">{co2_primary}</div>
-                <div class="kpi-pill {co2_pill}">GHG Protocol Scope 1</div>
+                <div class="{co2_cls}">GHG Protocol Scope 1</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -147,13 +147,13 @@ def render_kpi_dashboard(
             if impact.baseline_comparable
             else f"{curr}{impact.total_operating_cost:,.2f} total"
         )
-        cost_pill = "kpi-pill-positive" if impact.baseline_comparable and impact.estimated_cost_saved > 0 else "kpi-pill-neutral"
+        cost_cls = "kpi-sub kpi-sub-pos" if impact.baseline_comparable and impact.estimated_cost_saved > 0 else "kpi-sub"
         st.markdown(
             f"""
-            <div class="kpi-card kpi-indigo">
-                <div class="kpi-label">Operating Economics</div>
+            <div class="kpi-card">
+                <div class="kpi-label">Operating Cost</div>
                 <div class="kpi-value">{cost_primary}</div>
-                <div class="kpi-pill {cost_pill}">Fleet Cost: {curr}{impact.total_operating_cost:,.2f}</div>
+                <div class="{cost_cls}">Total operating: {curr}{impact.total_operating_cost:,.2f}</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -167,8 +167,8 @@ def render_route_legend(
     result: RoutingResult,
     vehicle_capacities: Dict[str, int],
 ) -> None:
-    """Render compact color-coded fleet chips directly above the interactive route map."""
-    chips: List[str] = []
+    """Render concise color-coded fleet legend above the route map."""
+    items: List[str] = []
     for v_idx, schedule in enumerate(result.routes):
         task_stops = [s for s in schedule.stops if s.kind in ("job", "pickup", "delivery")]
         if not task_stops:
@@ -177,26 +177,26 @@ def render_route_legend(
         dist_km = schedule.distance_m / 1000.0
         peak = schedule.peak_loads[0] if schedule.peak_loads else 0
         cap = vehicle_capacities.get(schedule.vehicle_id, 0)
-        load_str = f" &middot; {peak}/{cap}u" if cap > 0 else ""
+        load_str = f", {peak}/{cap}u" if cap > 0 else ""
         safe_id = html.escape(schedule.vehicle_id)
-        chips.append(
-            f'<span class="route-chip">'
-            f'<span class="route-dot" style="background:{color};"></span>'
-            f'<b>{safe_id}</b> &middot; {dist_km:,.1f} km &middot; {len(task_stops)} stops{load_str}'
+        items.append(
+            f'<span class="route-legend-item">'
+            f'<span class="route-swatch" style="background:{color};"></span>'
+            f'<strong>{safe_id}</strong> ({dist_km:,.1f} km, {len(task_stops)} stops{load_str})'
             f"</span>"
         )
 
     if result.dropped_ids:
-        chips.append(
-            f'<span class="route-chip route-chip-warn">'
-            f'<span class="route-dot" style="background:#0F172A;"></span>'
-            f'<b>Unassigned</b> &middot; {len(result.dropped_ids)}'
+        items.append(
+            f'<span class="route-legend-item">'
+            f'<span class="route-swatch" style="background:#111827;"></span>'
+            f'<strong>Unassigned</strong> ({len(result.dropped_ids)})'
             f"</span>"
         )
 
-    if chips:
+    if items:
         st.markdown(
-            f'<div class="route-legend">{"".join(chips)}</div>',
+            f'<div class="route-legend">{"".join(items)}</div>',
             unsafe_allow_html=True,
         )
 
@@ -209,13 +209,13 @@ def render_route_details(
     currency: str,
     clock_offset_seconds: int = 0,
 ) -> None:
-    """Display per-vehicle itinerary tables with ETA, service, wait, and payload bars."""
+    """Display per-vehicle itinerary tables with ETA, service, wait, and payload tracking."""
     st.markdown("### Vehicle Itineraries")
 
     for idx, schedule in enumerate(result.routes):
         task_stops = [s for s in schedule.stops if s.kind in ("job", "pickup", "delivery")]
         if not task_stops:
-            st.info(f"**{schedule.vehicle_id}**: Standby (0 km)")
+            st.info(f"**{schedule.vehicle_id}**: Unused (0 km)")
             continue
 
         dist_km = schedule.distance_m / 1000.0
@@ -225,8 +225,8 @@ def render_route_details(
         dur_str = format_duration(schedule.duration_seconds)
 
         header = (
-            f"{schedule.vehicle_id} — {dist_km:,.1f} km | {dur_str} | "
-            f"{len(task_stops)} stops | Peak Load: {peak_load}/{cap}u ({load_pct:.1f}%)"
+            f"{schedule.vehicle_id}: {dist_km:,.1f} km | {dur_str} | "
+            f"{len(task_stops)} stops | Load: {peak_load}/{cap}u ({load_pct:.1f}%)"
         )
         if schedule.cost > 0:
             header += f" | Cost: {currency}{schedule.cost:,.2f}"

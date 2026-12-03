@@ -15,32 +15,41 @@ ROUTE_COLORS = [
 ]
 
 
+EXPORT_TILE_URL = (
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
+)
+EXPORT_TILE_ATTR = "Tiles &copy; Esri &mdash; Source: Esri, OpenStreetMap contributors"
+
+
 def _create_base_map(
     locations: List[Tuple[float, float]],
     tiles: str = "OpenStreetMap",
+    attr: Optional[str] = None,
 ) -> Tuple[folium.Map, List[List[float]]]:
     lats = [loc[0] for loc in locations]
     lons = [loc[1] for loc in locations]
     center_lat = sum(lats) / len(lats)
     center_lon = sum(lons) / len(lons)
     bounds = [[min(lats), min(lons)], [max(lats), max(lons)]]
-    fmap = folium.Map(location=[center_lat, center_lon], tiles=tiles)
+    kwargs = {"location": [center_lat, center_lon], "tiles": tiles}
+    if attr:
+        kwargs["attr"] = attr
+    fmap = folium.Map(**kwargs)
     return fmap, bounds
 
 
 def _numbered_stop_icon(seq: int, color: str, badge_text: Optional[str] = None) -> folium.DivIcon:
-    """Render crisp high-contrast numbered waypoint badge directly on the map."""
+    """Render numbered waypoint marker directly on route stops."""
     label = html.escape(badge_text) if badge_text else str(seq)
-    size = 24 if len(label) <= 2 else 30
+    size = 22 if len(label) <= 2 else 28
     return folium.DivIcon(
-        icon_size=(size, 24),
-        icon_anchor=(size // 2, 12),
+        icon_size=(size, 22),
+        icon_anchor=(size // 2, 11),
         html=(
-            f'<div style="width:{size}px;height:24px;border-radius:999px;'
+            f'<div style="width:{size}px;height:22px;border-radius:999px;'
             f'background:{color};color:#FFFFFF;border:2px solid #FFFFFF;'
-            f'box-shadow:0 2px 5px rgba(15,23,42,0.35);font-family:Inter,sans-serif;'
-            f'font-size:11px;font-weight:700;display:flex;align-items:center;'
-            f'justify-content:center;line-height:1;">{label}</div>'
+            f'font-family:monospace;font-size:11px;font-weight:700;display:flex;'
+            f'align-items:center;justify-content:center;line-height:1;">{label}</div>'
         ),
     )
 
@@ -95,14 +104,11 @@ def build_optimized_map(
     demands: Optional[List[int]] = None,
     dropped_node_indices: Optional[Dict[int, str]] = None,
     tiles: str = "OpenStreetMap",
+    attr: Optional[str] = None,
     clock_offset_seconds: int = 0,
-    include_alt_layer: bool = False,
 ) -> folium.Map:
     """Render optimized routes, numbered sequences, depots, schedules, and unassigned stops."""
-    opt_map, bounds = _create_base_map(locations, tiles=tiles)
-    if include_alt_layer:
-        folium.TileLayer("CartoDB voyager", name="CartoDB Voyager").add_to(opt_map)
-        folium.LayerControl(position="topright", collapsed=True).add_to(opt_map)
+    opt_map, bounds = _create_base_map(locations, tiles=tiles, attr=attr)
 
     for depot_idx in sorted(set(depot_indices)):
         d_lat, d_lon = locations[depot_idx]

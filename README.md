@@ -22,7 +22,7 @@ Built by [**Mohamed Abderrahmane AYATI**](https://devaultos.me) | Master's stude
 ### Optimized Multi-Vehicle Route Map: Algiers, Algeria
 
 ![RouteOptim Optimized Routes Map](docs/demo_full_view.png)
-*Color-coded vehicle routes with numbered stop sequence badges, compact route legend chips, interactive schedule tooltips, and layer switching.*
+*Color-coded vehicle routes with numbered stop sequence badges, compact route legend, and interactive schedule tooltips.*
 
 ### Naive vs. Optimized Side-by-Side
 

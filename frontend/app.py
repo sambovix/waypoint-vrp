@@ -25,6 +25,8 @@ from backend.solver import VRPSolverError, compute_naive_distance, solve_routing
 from frontend.components.export_view import render_export_tab
 from frontend.components.fleet_editor import render_fleet_editor
 from frontend.components.map_view import (
+    EXPORT_TILE_ATTR,
+    EXPORT_TILE_URL,
     build_naive_map,
     build_optimized_map,
     build_preview_map,
@@ -56,7 +58,7 @@ VARIANT_LABELS: Dict[str, ProblemVariant] = {
 }
 
 st.set_page_config(
-    page_title="RouteOptim · Multi-Variant Logistics Optimizer",
+    page_title="RouteOptim - Vehicle Routing Optimizer",
     page_icon="🚚",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -65,22 +67,22 @@ st.set_page_config(
 st.markdown(
     """
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
 
     :root {
         --ro-bg: #F8FAFC;
         --ro-surface: #FFFFFF;
-        --ro-border: #E2E8F0;
+        --ro-border: #CBD5E1;
+        --ro-border-subtle: #E2E8F0;
         --ro-text: #0F172A;
         --ro-muted: #64748B;
-        --ro-blue: #2563EB;
-        --ro-indigo: #4F46E5;
-        --ro-emerald: #059669;
-        --ro-slate: #475569;
+        --ro-slate: #334155;
+        --ro-green: #047857;
+        --ro-accent: #1D4ED8;
     }
 
     html, body, [class*="css"] {
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         color: var(--ro-text);
     }
 
@@ -94,224 +96,134 @@ st.markdown(
     }
 
     section[data-testid="stSidebar"] {
-        background-color: #FFFFFF;
-        border-right: 1px solid var(--ro-border);
+        background-color: var(--ro-surface);
+        border-right: 1px solid var(--ro-border-subtle);
     }
 
-    .hero-banner {
-        background: linear-gradient(135deg, #FFFFFF 0%, #EFF6FF 65%, #F0FDF4 100%);
-        border: 1px solid var(--ro-border);
-        border-radius: 12px;
-        padding: 1.35rem 1.6rem;
+    .app-header {
+        padding: 0 0 1rem 0;
+        border-bottom: 1px solid var(--ro-border);
         margin-bottom: 1.25rem;
-        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-    }
-
-    .hero-top {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.75rem;
-        margin-bottom: 0.45rem;
     }
 
     .main-title {
-        font-size: 1.85rem;
+        font-size: 1.9rem;
         font-weight: 700;
-        letter-spacing: -0.03em;
+        letter-spacing: -0.025em;
         color: var(--ro-text);
         line-height: 1.15;
+        margin-bottom: 0.25rem;
     }
 
     .main-subtitle {
         font-size: 0.94rem;
-        color: var(--ro-slate);
-        margin-bottom: 0.7rem;
-    }
-
-    .tag-row {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.45rem;
-    }
-
-    .tag {
-        display: inline-flex;
-        align-items: center;
-        padding: 0.22rem 0.65rem;
-        border-radius: 999px;
-        font-size: 0.75rem;
-        font-weight: 600;
-        background-color: rgba(255, 255, 255, 0.85);
-        color: #1E3A8A;
-        border: 1px solid #BFDBFE;
-    }
-
-    .tag-green {
-        color: #065F46;
-        border-color: #A7F3D0;
-        background-color: #ECFDF5;
+        color: var(--ro-muted);
+        margin: 0;
     }
 
     .config-summary {
         background: var(--ro-surface);
-        border: 1px solid var(--ro-border);
-        border-left: 4px solid var(--ro-blue);
-        border-radius: 10px;
-        padding: 0.95rem 1.25rem;
-        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
-        margin-bottom: 1.15rem;
-    }
-
-    .config-header {
-        font-weight: 600;
-        font-size: 0.88rem;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: var(--ro-muted);
-        margin-bottom: 0.35rem;
+        border: 1px solid var(--ro-border-subtle);
+        border-radius: 6px;
+        padding: 0.8rem 1.1rem;
+        margin-bottom: 1rem;
     }
 
     .config-metrics {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.6rem 1.4rem;
-        font-size: 0.9rem;
+        gap: 0.5rem 1.5rem;
+        font-size: 0.88rem;
         color: var(--ro-slate);
     }
 
     .kpi-card {
         background: var(--ro-surface);
-        border: 1px solid var(--ro-border);
-        border-top: 3px solid var(--ro-slate);
-        border-radius: 10px;
-        padding: 1.05rem 1.15rem;
-        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-        margin-bottom: 0.9rem;
-        transition: transform 0.15s ease, box-shadow 0.15s ease;
+        border: 1px solid var(--ro-border-subtle);
+        border-radius: 6px;
+        padding: 1rem 1.15rem;
+        margin-bottom: 0.85rem;
     }
-
-    .kpi-card:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 4px 10px rgba(15, 23, 42, 0.06);
-    }
-
-    .kpi-blue { border-top-color: var(--ro-blue); }
-    .kpi-emerald { border-top-color: var(--ro-emerald); }
-    .kpi-indigo { border-top-color: var(--ro-indigo); }
-    .kpi-slate { border-top-color: var(--ro-slate); }
 
     .kpi-label {
-        font-size: 0.74rem;
+        font-size: 0.78rem;
         font-weight: 600;
         color: var(--ro-muted);
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
         margin-bottom: 0.35rem;
     }
 
     .kpi-value {
-        font-size: 1.52rem;
-        font-weight: 700;
-        color: var(--ro-text);
-        font-variant-numeric: tabular-nums;
-        line-height: 1.2;
-        margin-bottom: 0.45rem;
-    }
-
-    .kpi-pill {
-        display: inline-block;
-        padding: 0.16rem 0.55rem;
-        border-radius: 999px;
-        font-size: 0.76rem;
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 1.45rem;
         font-weight: 600;
+        color: var(--ro-text);
+        line-height: 1.2;
+        margin-bottom: 0.35rem;
     }
 
-    .kpi-pill-positive {
-        background-color: #ECFDF5;
-        color: #059669;
+    .kpi-sub {
+        font-size: 0.8rem;
+        color: var(--ro-muted);
     }
 
-    .kpi-pill-info {
-        background-color: #EFF6FF;
-        color: #1D4ED8;
-    }
-
-    .kpi-pill-neutral {
-        background-color: #F1F5F9;
-        color: #475569;
+    .kpi-sub-pos {
+        color: var(--ro-green);
+        font-weight: 600;
     }
 
     .route-legend {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.5rem;
+        gap: 0.65rem 1.25rem;
         margin-bottom: 0.75rem;
-        padding: 0.65rem 0.85rem;
+        padding: 0.6rem 0.9rem;
         background: var(--ro-surface);
-        border: 1px solid var(--ro-border);
-        border-radius: 10px;
+        border: 1px solid var(--ro-border-subtle);
+        border-radius: 6px;
+        font-size: 0.82rem;
+        color: var(--ro-slate);
     }
 
-    .route-chip {
+    .route-legend-item {
         display: inline-flex;
         align-items: center;
-        gap: 0.4rem;
-        padding: 0.25rem 0.65rem;
-        border-radius: 999px;
-        font-size: 0.8rem;
-        color: var(--ro-text);
-        background: #F8FAFC;
-        border: 1px solid var(--ro-border);
+        gap: 0.45rem;
     }
 
-    .route-chip-warn {
-        background: #FEF2F2;
-        border-color: #FECACA;
-        color: #991B1B;
-    }
-
-    .route-dot {
-        width: 9px;
-        height: 9px;
-        border-radius: 999px;
+    .route-swatch {
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
         display: inline-block;
     }
 
     .stTabs [data-baseweb="tab-list"] {
-        gap: 0.4rem;
-        background-color: #F1F5F9;
-        padding: 0.3rem;
-        border-radius: 10px;
-        border: 1px solid var(--ro-border);
+        gap: 1.25rem;
+        border-bottom: 1px solid var(--ro-border-subtle);
     }
 
     .stTabs [data-baseweb="tab"] {
-        border-radius: 8px;
-        padding: 0.45rem 1rem;
+        padding: 0.5rem 0.25rem;
         font-weight: 600;
-        font-size: 0.86rem;
-        color: var(--ro-slate);
+        font-size: 0.88rem;
+        color: var(--ro-muted);
     }
 
     .stTabs [aria-selected="true"] {
-        background-color: #FFFFFF !important;
-        color: var(--ro-blue) !important;
-        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+        color: var(--ro-text) !important;
     }
 
     .stTabs [data-baseweb="tab-highlight"] {
-        display: none;
+        background-color: var(--ro-accent) !important;
     }
 
     iframe {
-        border-radius: 10px;
-        border: 1px solid var(--ro-border);
+        border-radius: 6px;
+        border: 1px solid var(--ro-border-subtle);
     }
 
     .stButton > button {
-        border-radius: 8px;
+        border-radius: 6px;
         font-weight: 600;
         font-size: 0.9rem;
     }
@@ -322,18 +234,11 @@ st.markdown(
 
 st.markdown(
     """
-<div class="hero-banner">
-    <div class="hero-top">
-        <div class="main-title">RouteOptim</div>
-        <div class="tag-row">
-            <span class="tag">TSP · CVRP · VRPTW</span>
-            <span class="tag">MDHVRPTW · PDPTW</span>
-            <span class="tag tag-green">GHG Scope 1 Analytics</span>
-        </div>
-    </div>
-    <div class="main-subtitle">
-        Multi-variant Vehicle Routing & Fleet Dispatch Platform powered by Google OR-Tools and OpenStreetMap.
-    </div>
+<div class="app-header">
+    <div class="main-title">RouteOptim</div>
+    <p class="main-subtitle">
+        Vehicle routing and fleet dispatch solver built on Google OR-Tools and OpenStreetMap.
+    </p>
 </div>
 """,
     unsafe_allow_html=True,
@@ -589,10 +494,10 @@ def _run_and_display(
         depot_indices=depot_indices,
         demands=demands,
         dropped_node_indices=dropped_node_reasons,
+        tiles="OpenStreetMap",
         clock_offset_seconds=clock_offset_s,
-        include_alt_layer=True,
     )
-    # Use OSM-backed CartoDB Voyager in standalone HTML exports because tile.openstreetmap.org
+    # Use Esri World Street Map in standalone HTML exports because tile.openstreetmap.org
     # returns 403 when opened directly via file:// in browsers.
     export_map = build_optimized_map(
         locations=locs,
@@ -602,9 +507,9 @@ def _run_and_display(
         depot_indices=depot_indices,
         demands=demands,
         dropped_node_indices=dropped_node_reasons,
-        tiles="CartoDB voyager",
+        tiles=EXPORT_TILE_URL,
+        attr=EXPORT_TILE_ATTR,
         clock_offset_seconds=clock_offset_s,
-        include_alt_layer=False,
     )
 
     cap_by_vehicle = {v.id: v.capacities[0] for v in problem.vehicles}
@@ -686,8 +591,8 @@ if variant == "pdptw":
     st.markdown(
         f"""
         <div class="config-summary">
-            <div class="config-header">Active PDPTW Configuration</div>
             <div class="config-metrics">
+                <span><b>Variant:</b> PDPTW</span>
                 <span><b>Shipments:</b> {len(shipments_records)} paired orders</span>
                 <span><b>Total Cargo:</b> {sum(r.amount for r in shipments_records)}u</span>
                 <span><b>Fleet:</b> {len(vehicles)} vehicles</span>
@@ -920,7 +825,6 @@ safe_depot_label = html.escape(
 st.markdown(
     f"""
 <div class="config-summary">
-    <div class="config-header">Active Network Configuration</div>
     <div class="config-metrics">
         <span><b>Region:</b> {safe_country_label}</span>
         <span><b>Depot(s):</b> {safe_depot_label}</span>
