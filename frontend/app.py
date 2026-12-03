@@ -1,39 +1,56 @@
-import sys
+from __future__ import annotations
+
+import html
 from pathlib import Path
-import importlib
+import sys
+from typing import Dict, List, Optional
 
 sys.path.append(str(Path(__file__).parent.parent))
 
-import folium
-import pandas as pd
 import streamlit as st
 from streamlit_folium import st_folium
 
-import backend.data_loader
-importlib.reload(backend.data_loader)
-from backend.data_loader import load_csv, DataLoadError, DeliveryData
-
-import backend.solver
-importlib.reload(backend.solver)
-from backend.solver import solve_vrp, compute_naive_distance, VRPSolverError
-
-import backend.analytics
-importlib.reload(backend.analytics)
 from backend.analytics import compute_supply_chain_impact
-
-ROUTE_COLORS = [
-    "#2563EB", "#D97706", "#059669", "#DC2626", "#7C3AED",
-    "#DB2777", "#4F46E5", "#0284C7", "#16A34A", "#CA8A04",
-    "#6366F1", "#0891B2", "#EA580C", "#65A30D", "#BE185D"
-]
-
-st.set_page_config(
-    page_title="RouteOptim: VRP Solver",
-    page_icon="🚚",
-    layout="wide"
+from backend.data_loader import (
+    DataLoadError,
+    DeliveryData,
+    ShipmentRecord,
+    load_csv,
+    load_shipments_csv,
+)
+from backend.models import ProblemVariant, RoutingProblem, RoutingResult, VehicleSpec
+from backend.solver import VRPSolverError, compute_naive_distance, solve_routing
+from frontend.components.export_view import render_export_tab
+from frontend.components.fleet_editor import render_fleet_editor
+from frontend.components.map_view import build_naive_map, build_optimized_map
+from frontend.components.metrics_view import render_kpi_dashboard, render_route_details
+from frontend.components.state import (
+    build_problem_from_delivery_data,
+    build_problem_from_shipments,
+    compute_inputs_signature,
+    detect_countries,
+    filter_by_country,
+    get_demo_shipments_csv,
+    recommend_fleet,
 )
 
-st.markdown("""
+VARIANT_LABELS: Dict[str, ProblemVariant] = {
+    "Auto (CVRP / VRPTW)": "auto",
+    "TSP (Single Vehicle Tour)": "tsp",
+    "CVRP (Capacitated Fleet)": "cvrp",
+    "VRPTW (Time Windows)": "vrptw",
+    "MDHVRPTW (Multi-Depot & Heterogeneous Fleet)": "mdhvrptw",
+    "PDPTW (Pickup & Delivery Shipments)": "pdptw",
+}
+
+st.set_page_config(
+    page_title="RouteOptim: Logistics Optimization Engine",
+    page_icon="🚚",
+    layout="wide",
+)
+
+st.markdown(
+    """
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
@@ -41,13 +58,11 @@ st.markdown("""
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         color: #0F172A;
     }
-
     .main-header {
         padding: 1.25rem 0 0.75rem 0;
         border-bottom: 1px solid #E2E8F0;
         margin-bottom: 1.5rem;
     }
-
     .main-title {
         font-size: 2rem;
         font-weight: 700;
@@ -55,13 +70,11 @@ st.markdown("""
         color: #0F172A;
         margin-bottom: 0.35rem;
     }
-
     .main-subtitle {
         font-size: 0.95rem;
         color: #64748B;
         margin-bottom: 0.75rem;
     }
-
     .tag {
         display: inline-flex;
         align-items: center;
@@ -74,135 +87,418 @@ st.markdown("""
         border: 1px solid #E2E8F0;
         margin-right: 0.5rem;
     }
-
     .kpi-card {
         background: #FFFFFF;
         border: 1px solid #E2E8F0;
         border-radius: 8px;
-        padding: 1.25rem;
+        padding: 1.15rem;
         box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
         margin-bottom: 1rem;
     }
-
     .kpi-label {
-        font-size: 0.8rem;
-        font-weight: 500;
+        font-size: 0.78rem;
+        font-weight: 600;
         color: #64748B;
         text-transform: uppercase;
         letter-spacing: 0.05em;
         margin-bottom: 0.25rem;
     }
-
     .kpi-value {
-        font-size: 1.6rem;
+        font-size: 1.5rem;
         font-weight: 700;
         color: #0F172A;
     }
-
     .kpi-delta {
         font-size: 0.82rem;
         font-weight: 500;
         color: #10B981;
         margin-top: 0.2rem;
     }
-
     .config-summary {
         background: #FFFFFF;
         border: 1px solid #E2E8F0;
         border-radius: 8px;
-        padding: 1.25rem;
+        padding: 1.15rem;
         box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
         margin-bottom: 1rem;
     }
-
     .stButton > button {
         border-radius: 6px;
         font-weight: 600;
         font-size: 0.9rem;
     }
 </style>
-""", unsafe_allow_html=True)
-
-st.markdown("""
-<div class="main-header">
-    <div class="main-title">🚚 RouteOptim</div>
-    <div class="main-subtitle">Vehicle Routing Problem Solver using OR-Tools and Haversine distance matrix.</div>
-    <div>
-        <span class="tag">100% Free and Offline</span>
-        <span class="tag">Multi-Country Support</span>
-        <span class="tag">OR-Tools Metaheuristic</span>
-    </div>
-</div>
-""", unsafe_allow_html=True)
-
-
-def detect_countries(data: DeliveryData) -> list[str]:
-    """Extract unique country values from loaded data."""
-    seen: set[str] = set()
-    result: list[str] = []
-    countries = getattr(data, "countries", [])
-    for c in countries:
-        if c and c.strip() and c.strip() not in seen:
-            seen.add(c.strip())
-            result.append(c.strip())
-    return sorted(result)
-
-
-def filter_by_country(data: DeliveryData, country: str | None) -> list[int]:
-    """Return row indices matching the given country, or all indices if None."""
-    if country is None:
-        return list(range(len(data.ids)))
-
-    indices = []
-    countries = getattr(data, "countries", [])
-    for idx, c in enumerate(countries):
-        if c and c.strip().lower() == country.lower():
-            indices.append(idx)
-    return indices
-
-
-def recommend_fleet(total_demand: int, stop_count: int) -> tuple[int, int]:
-    """Suggest fleet size and capacity based on demand distribution."""
-    if stop_count <= 5:
-        return 2, max(30, total_demand)
-    if stop_count <= 15:
-        vehicles = max(2, stop_count // 5)
-        capacity = max(40, (total_demand // vehicles) + 20)
-        return vehicles, capacity
-    vehicles = max(3, stop_count // 7)
-    capacity = max(50, (total_demand // vehicles) + 15)
-    return min(vehicles, 15), min(capacity, 500)
-
-
-# --- Sidebar ---
-st.sidebar.header("1. Data Input")
-
-input_mode = st.sidebar.radio(
-    "How would you like to load data?",
-    options=["Use built-in demo dataset", "Upload my own CSV"],
-    index=0
+""",
+    unsafe_allow_html=True,
 )
 
-raw_bytes: bytes | None = None
+st.markdown(
+    """
+<div class="main-header">
+    <div class="main-title">RouteOptim</div>
+    <div class="main-subtitle">Multi-variant Vehicle Routing Optimization Platform (OR-Tools & OpenStreetMap).</div>
+    <div>
+        <span class="tag">TSP / CVRP / VRPTW</span>
+        <span class="tag">MDHVRPTW / PDPTW</span>
+        <span class="tag">Supply Chain & Scope 1 ESG</span>
+    </div>
+</div>
+""",
+    unsafe_allow_html=True,
+)
+
+# --- Sidebar: 1. Optimization Mode & Input ---
+st.sidebar.header("1. Routing Problem & Data")
+selected_mode_label = st.sidebar.selectbox(
+    "Problem variant",
+    options=list(VARIANT_LABELS.keys()),
+    index=0,
+)
+variant: ProblemVariant = VARIANT_LABELS[selected_mode_label]
+
+input_mode = st.sidebar.radio(
+    "Data source",
+    options=["Use built-in demo dataset", "Upload my own CSV"],
+    index=0,
+)
+
+raw_bytes: Optional[bytes] = None
 filename = "sample_deliveries.csv"
 
-if input_mode == "Upload my own CSV":
-    uploaded = st.sidebar.file_uploader(
-        "Upload CSV (id, latitude, longitude, demand, country)",
-        type=["csv"]
-    )
-    if uploaded is not None:
-        raw_bytes = uploaded.getvalue()
-        filename = uploaded.name
+if variant == "pdptw":
+    filename = "demo_shipments.csv"
+    if input_mode == "Upload my own CSV":
+        uploaded = st.sidebar.file_uploader(
+            "Upload Shipments CSV (id, amount, pickup_*, delivery_*)",
+            type=["csv"],
+        )
+        if uploaded is not None:
+            raw_bytes = uploaded.getvalue()
+            filename = uploaded.name
+    else:
+        raw_bytes = get_demo_shipments_csv()
 else:
-    sample_path = Path(__file__).parent.parent / "data" / "sample_deliveries.csv"
-    if sample_path.exists():
-        raw_bytes = sample_path.read_bytes()
+    if input_mode == "Upload my own CSV":
+        uploaded = st.sidebar.file_uploader(
+            "Upload CSV (id, latitude/longitude or address, demand, optional tw_start/tw_end/skills)",
+            type=["csv"],
+        )
+        if uploaded is not None:
+            raw_bytes = uploaded.getvalue()
+            filename = uploaded.name
+    else:
+        sample_path = Path(__file__).parent.parent / "data" / "sample_deliveries.csv"
+        if sample_path.exists():
+            raw_bytes = sample_path.read_bytes()
 
 if raw_bytes is None:
-    st.info("Upload a CSV file or select the demo dataset to begin.")
+    st.info("Upload a CSV file or select the built-in dataset to begin.")
     st.stop()
 
+# --- Sidebar: Supply Chain Modeling Assumptions ---
+with st.sidebar.expander("Supply Chain & Cost Parameters", expanded=False):
+    circuity_factor = st.number_input(
+        "Road circuity factor",
+        min_value=1.0,
+        max_value=2.0,
+        value=1.30,
+        step=0.05,
+        help="1.00 = straight-line Haversine; 1.25-1.35 estimates real road distance.",
+    )
+    avg_speed_kmh = st.number_input(
+        "Average fleet speed (km/h)",
+        min_value=10.0,
+        max_value=120.0,
+        value=40.0,
+        step=5.0,
+    )
+    fuel_l_per_100km = st.number_input(
+        "Fuel consumption (L/100km)",
+        min_value=1.0,
+        max_value=60.0,
+        value=10.5,
+        step=0.5,
+    )
+    co2_kg_per_litre = st.number_input(
+        "CO2 factor (kg CO2/L)",
+        min_value=0.5,
+        max_value=5.0,
+        value=2.68,
+        step=0.05,
+    )
+    operating_cost_per_km = st.number_input(
+        "Marginal cost per km",
+        min_value=0.05,
+        max_value=50.0,
+        value=0.85,
+        step=0.05,
+    )
+    currency = st.selectbox("Currency", options=["$", "€", "DZD"], index=0)
+
+with st.sidebar.expander("Solver Controls", expanded=False):
+    time_limit = st.slider("Solver time budget (seconds)", min_value=1, max_value=60, value=10)
+    allow_drops = st.checkbox(
+        "Allow dropping infeasible tasks",
+        value=True,
+        help="Unassign conflicting stops rather than failing when constraints cannot be satisfied.",
+    )
+    use_soft_tw = st.checkbox("Use soft upper time windows", value=False)
+    soft_tw_penalty = 10 if use_soft_tw else None
+
+
+def _run_and_display(
+    problem: RoutingProblem,
+    addresses: List[Optional[str]],
+    ids: List[str],
+    depot_indices: List[int],
+    demands: Optional[List[int]],
+    summary_context: dict[str, object],
+    compare_baseline: bool,
+    naive_depot_index: int = 0,
+) -> None:
+    locs = [(loc.latitude, loc.longitude) for loc in problem.locations]
+
+    signature = compute_inputs_signature(
+        {
+            "problem": problem.model_dump(),
+            "filename": filename,
+        }
+    )
+
+    if st.session_state.get("last_solve_sig") != signature:
+        naive_dist_m = 0
+        naive_order: List[int] = []
+        if compare_baseline and len(locs) > 1:
+            naive_dist_m, naive_order = compute_naive_distance(
+                locs,
+                depot_index=naive_depot_index,
+                circuity_factor=problem.circuity_factor,
+            )
+
+        try:
+            with st.spinner("Running OR-Tools solver..."):
+                result = solve_routing(problem)
+        except VRPSolverError as err:
+            st.error(f"Routing Error: {err}")
+            st.stop()
+
+        st.session_state.last_solve_sig = signature
+        st.session_state.last_result = result
+        st.session_state.last_naive_dist_m = naive_dist_m
+        st.session_state.last_naive_order = naive_order
+
+    result: RoutingResult = st.session_state.last_result
+    naive_dist_m: int = st.session_state.last_naive_dist_m
+    naive_order: List[int] = st.session_state.last_naive_order
+
+    naive_dist_km: Optional[float] = naive_dist_m / 1000.0 if compare_baseline else None
+    opt_dist_km = result.total_distance_m / 1000.0
+
+    fixed_fleet_cost = sum(
+        v.fixed_cost
+        for v, sched in zip(problem.vehicles, result.routes)
+        if any(s.kind in ("job", "pickup", "delivery") for s in sched.stops)
+    )
+
+    has_explicit_fleet_rates = any(
+        v.cost_per_km is not None or v.fixed_cost > 0.0 for v in problem.vehicles
+    )
+
+    impact = compute_supply_chain_impact(
+        naive_distance_km=naive_dist_km or 0.0,
+        optimized_distance_km=opt_dist_km,
+        fuel_consumption_l_per_100km=fuel_l_per_100km,
+        co2_kg_per_litre=co2_kg_per_litre,
+        operating_cost_per_km=operating_cost_per_km,
+        currency=currency,
+        fixed_fleet_cost=fixed_fleet_cost,
+        dropped_count=len(result.dropped_ids),
+        multi_depot=len(set(depot_indices)) > 1 or any(v.end_index is None for v in problem.vehicles),
+        has_shipments=bool(problem.shipments),
+        explicit_total_cost=result.total_cost if has_explicit_fleet_rates else None,
+    )
+
+    render_kpi_dashboard(
+        result=result,
+        impact=impact,
+        naive_dist_km=naive_dist_km,
+        fuel_l_per_100km=fuel_l_per_100km,
+        circuity_factor=problem.circuity_factor,
+    )
+
+    if result.dropped_ids:
+        st.warning(
+            f"{len(result.dropped_ids)} task(s) could not be assigned under active fleet, skill, or time-window limits."
+        )
+
+    dropped_node_reasons: Dict[int, str] = {}
+    id_to_idx = {node_id: idx for idx, node_id in enumerate(ids)}
+    for dropped_id in result.dropped_ids:
+        reason = result.unassigned_reasons.get(dropped_id, "Unassigned")
+        if dropped_id in id_to_idx:
+            dropped_node_reasons[id_to_idx[dropped_id]] = reason
+        if f"{dropped_id}_P" in id_to_idx:
+            dropped_node_reasons[id_to_idx[f"{dropped_id}_P"]] = f"Pickup ({dropped_id}): {reason}"
+        if f"{dropped_id}_D" in id_to_idx:
+            dropped_node_reasons[id_to_idx[f"{dropped_id}_D"]] = f"Delivery ({dropped_id}): {reason}"
+
+    opt_map = build_optimized_map(
+        locations=locs,
+        addresses=addresses,
+        ids=ids,
+        result=result,
+        depot_indices=depot_indices,
+        demands=demands,
+        dropped_node_indices=dropped_node_reasons,
+    )
+    # Direct tile.openstreetmap.org blocks file:// origins with 403; use OSM-backed CartoDB Voyager for HTML export.
+    export_map = build_optimized_map(
+        locations=locs,
+        addresses=addresses,
+        ids=ids,
+        result=result,
+        depot_indices=depot_indices,
+        demands=demands,
+        dropped_node_indices=dropped_node_reasons,
+        tiles="CartoDB voyager",
+    )
+
+    tabs = (
+        ["Optimized Routes", "Naive Baseline", "Route Details", "Export"]
+        if impact.baseline_comparable and naive_order
+        else ["Optimized Routes", "Route Details", "Export"]
+    )
+    tab_objs = st.tabs(tabs)
+
+    with tab_objs[0]:
+        st_folium(opt_map, use_container_width=True, height=580, key="opt_map", returned_objects=[])
+
+    if impact.baseline_comparable and naive_order:
+        with tab_objs[1]:
+            naive_map = build_naive_map(
+                locations=locs,
+                addresses=addresses,
+                ids=ids,
+                naive_order=naive_order,
+                naive_dist_km=naive_dist_km or 0.0,
+                depot_index=naive_depot_index,
+                demands=demands,
+            )
+            st_folium(naive_map, use_container_width=True, height=580, key="naive_map", returned_objects=[])
+        details_tab, export_tab = tab_objs[2], tab_objs[3]
+    else:
+        details_tab, export_tab = tab_objs[1], tab_objs[2]
+
+    with details_tab:
+        cap_by_vehicle = {v.id: v.capacities[0] for v in problem.vehicles}
+        render_route_details(
+            result=result,
+            addresses=addresses,
+            ids=ids,
+            vehicle_capacities=cap_by_vehicle,
+            currency=currency,
+        )
+
+    with export_tab:
+        render_export_tab(
+            result=result,
+            impact=impact,
+            opt_map=export_map,
+            locations=locs,
+            addresses=addresses,
+            ids=ids,
+            summary_context=summary_context,
+        )
+
+
+# --- Branch A: Paired Shipments Workflow (PDPTW) ---
+if variant == "pdptw":
+    try:
+        shipments_records: List[ShipmentRecord] = load_shipments_csv(raw_bytes, filename)
+    except DataLoadError as err:
+        st.error(f"Shipments CSV Error: {err}")
+        st.stop()
+
+    st.sidebar.header("2. PDPTW Fleet Setup")
+    depot_lat = st.sidebar.number_input("Hub latitude", value=shipments_records[0].pickup_location[0], format="%.5f")
+    depot_lon = st.sidebar.number_input("Hub longitude", value=shipments_records[0].pickup_location[1], format="%.5f")
+    num_pdp_vehicles = int(st.sidebar.number_input("Initial vehicles", min_value=1, max_value=20, value=2))
+    pdp_cap = int(st.sidebar.number_input("Default capacity", min_value=1, max_value=10000, value=40))
+
+    try:
+        vehicles = render_fleet_editor(
+            num_vehicles=num_pdp_vehicles,
+            default_capacity=pdp_cap,
+            depot_labels={"Central Hub": 0},
+            key_prefix="pdp_fleet",
+        )
+    except ValueError as err:
+        st.error(f"Fleet Configuration Error: {err}")
+        st.stop()
+
+    st.markdown(
+        f"""
+        <div class="config-summary">
+            <div style="font-weight:600; font-size:1.05rem; margin-bottom:0.4rem;">Active PDPTW Configuration</div>
+            <div style="font-size:0.9rem; color:#475569;">
+                <b>Shipments:</b> {len(shipments_records)} paired orders &nbsp;|&nbsp;
+                <b>Total Cargo:</b> {sum(r.amount for r in shipments_records)}u &nbsp;|&nbsp;
+                <b>Fleet:</b> {len(vehicles)} vehicles
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    pdp_config_token = compute_inputs_signature(
+        {
+            "filename": filename,
+            "depot": (depot_lat, depot_lon),
+            "vehicles": [v.model_dump() for v in vehicles],
+            "time_limit": time_limit,
+            "allow_drops": allow_drops,
+            "circuity": circuity_factor,
+            "speed": avg_speed_kmh,
+        }
+    )
+    if st.session_state.get("pdp_solve_sig") != pdp_config_token:
+        st.session_state.pdp_solve_ready = False
+        st.session_state.pdp_solve_sig = pdp_config_token
+
+    if st.button("Optimize Shipments", type="primary", use_container_width=True):
+        st.session_state.pdp_solve_ready = True
+    if not st.session_state.get("pdp_solve_ready", False):
+        st.info("Review the fleet table above and click Optimize Shipments.")
+        st.stop()
+
+    problem, addresses, ids = build_problem_from_shipments(
+        depot_location=(depot_lat, depot_lon),
+        depot_label="Central Hub",
+        records=shipments_records,
+        vehicles=vehicles,
+        circuity_factor=float(circuity_factor),
+        avg_speed_kmh=float(avg_speed_kmh),
+        time_limit_seconds=int(time_limit),
+        allow_drops=bool(allow_drops),
+        soft_tw_penalty=soft_tw_penalty,
+    )
+    _run_and_display(
+        problem=problem,
+        addresses=addresses,
+        ids=ids,
+        depot_indices=[0],
+        demands=None,
+        summary_context={
+            "Dataset": filename,
+            "Shipments Count": len(shipments_records),
+            "Fleet Vehicles": len(vehicles),
+        },
+        compare_baseline=False,
+    )
+    st.stop()
+
+
+# --- Branch B: Stop-Based Routing Workflows (Auto, TSP, CVRP, VRPTW, MDHVRPTW) ---
 try:
     full_data = load_csv(raw_bytes, filename)
 except DataLoadError as err:
@@ -210,21 +506,19 @@ except DataLoadError as err:
     st.stop()
 
 available_countries = detect_countries(full_data)
-
-st.sidebar.header("2. Country Selection")
+st.sidebar.header("2. Region Filter")
 
 if available_countries:
-    selected_country = st.sidebar.selectbox(
+    selected_country: Optional[str] = st.sidebar.selectbox(
         "Routing region",
         options=available_countries,
-        index=0
+        index=0,
     )
 else:
     selected_country = None
     st.sidebar.info("No country column detected. Using all locations.")
 
 valid_indices = filter_by_country(full_data, selected_country)
-
 if not valid_indices:
     st.warning("No locations found for the selected country.")
     st.stop()
@@ -233,432 +527,198 @@ filtered_ids = [full_data.ids[i] for i in valid_indices]
 filtered_locations = [full_data.locations[i] for i in valid_indices]
 filtered_demands = [full_data.demands[i] for i in valid_indices]
 filtered_addresses = [full_data.addresses[i] for i in valid_indices]
-countries_list = getattr(full_data, "countries", [])
-filtered_countries = [
-    countries_list[i] if i < len(countries_list) else None
-    for i in valid_indices
-]
+filtered_tw = [full_data.time_windows[i] for i in valid_indices] if full_data.time_windows else []
+filtered_svc = [full_data.service_seconds[i] for i in valid_indices] if full_data.service_seconds else []
+filtered_prio = [full_data.priorities[i] for i in valid_indices] if full_data.priorities else []
+filtered_skills = [full_data.skills[i] for i in valid_indices] if full_data.skills else []
 
-# --- Origin / Destination Selection ---
-st.sidebar.header("3. Origin and Destinations")
+st.sidebar.header("3. Depots & Stops")
+if variant == "mdhvrptw":
+    selected_depot_indices = st.sidebar.multiselect(
+        "Active depots",
+        options=list(range(len(filtered_ids))),
+        default=[0] if len(filtered_ids) == 1 else [0, min(1, len(filtered_ids) - 1)],
+        format_func=lambda i: f"{filtered_addresses[i] or filtered_ids[i]} ({filtered_ids[i]})",
+    )
+    if not selected_depot_indices:
+        st.warning("Select at least one depot in the sidebar.")
+        st.stop()
+else:
+    primary_depot = st.sidebar.selectbox(
+        "Origin depot",
+        options=list(range(len(filtered_ids))),
+        format_func=lambda i: f"{filtered_addresses[i] or filtered_ids[i]} ({filtered_ids[i]})",
+        index=0,
+    )
+    selected_depot_indices = [primary_depot]
 
-depot_idx = st.sidebar.selectbox(
-    "Origin depot",
-    options=list(range(len(filtered_ids))),
-    format_func=lambda i: f"{filtered_addresses[i] or filtered_ids[i]} ({filtered_ids[i]})",
-    index=0
-)
+depot_set = set(selected_depot_indices)
+available_dest = [i for i in range(len(filtered_ids)) if i not in depot_set]
 
-available_dest = [i for i in range(len(filtered_ids)) if i != depot_idx]
-
-with st.sidebar.expander("📍 Customize Delivery Stops", expanded=False):
-    st.markdown("<small>If left empty, all stops in the region will be used.</small>", unsafe_allow_html=True)
+with st.sidebar.expander("Customize Delivery Stops", expanded=False):
     selected_dest = st.multiselect(
-        "Select specific stops to include",
+        "Stops to include (empty = all)",
         options=available_dest,
         default=[],
         format_func=lambda i: f"{filtered_addresses[i] or filtered_ids[i]} ({filtered_demands[i]}u)",
         placeholder="Select specific stops...",
-        label_visibility="collapsed"
     )
 
 if not selected_dest:
     selected_dest = available_dest
 
-active_indices = [depot_idx] + selected_dest
+active_indices = selected_depot_indices + selected_dest
+local_depot_indices = list(range(len(selected_depot_indices)))
+
 delivery_data = DeliveryData(
     ids=[filtered_ids[i] for i in active_indices],
     locations=[filtered_locations[i] for i in active_indices],
-    demands=[filtered_demands[i] for i in active_indices],
-    addresses=[filtered_addresses[i] for i in active_indices]
+    demands=[
+        0 if pos < len(local_depot_indices) else filtered_demands[idx]
+        for pos, idx in enumerate(active_indices)
+    ],
+    addresses=[filtered_addresses[i] for i in active_indices],
+    time_windows=[filtered_tw[i] for i in active_indices] if filtered_tw else [],
+    service_seconds=[filtered_svc[i] for i in active_indices] if filtered_svc else [],
+    priorities=[filtered_prio[i] for i in active_indices] if filtered_prio else [],
+    skills=[filtered_skills[i] for i in active_indices] if filtered_skills else [],
 )
-delivery_data.demands[0] = 0
 
-total_stops = len(delivery_data.ids) - 1
-total_demand = sum(delivery_data.demands[1:])
-rec_vehicles, rec_capacity = recommend_fleet(total_demand, total_stops)
+total_stops = len(delivery_data.ids) - len(local_depot_indices)
+total_demand = sum(delivery_data.demands[len(local_depot_indices):])
+rec_vehicles, rec_capacity = recommend_fleet(total_demand, max(1, total_stops))
 
-# --- Fleet Configuration ---
+vehicles: List[VehicleSpec] = []
 st.sidebar.header("4. Fleet Configuration")
 
-with st.sidebar.form("fleet_config_form"):
-    num_vehicles = st.number_input(
-        "Fleet size (vehicles)", min_value=1, max_value=20, value=rec_vehicles
-    )
-    vehicle_capacity = st.number_input(
-        "Vehicle capacity (units)", min_value=1, max_value=1000, value=rec_capacity
-    )
-    time_limit = st.slider(
-        "Solver time budget (seconds)", min_value=5, max_value=60, value=15
-    )
-    
-    solve_button = st.form_submit_button(
-        "Optimize Routes", type="primary", use_container_width=True
-    )
+if variant == "tsp":
+    open_tsp = st.sidebar.checkbox("Open tour (no return to depot)", value=False)
+    num_vehicles = 1
+    vehicle_capacity = max(1, total_demand)
+    vehicles = [
+        VehicleSpec(
+            id="TSP-1",
+            capacities=[vehicle_capacity],
+            start_index=0,
+            end_index=None if open_tsp else 0,
+            cost_per_km=float(operating_cost_per_km),
+        )
+    ]
+    solve_clicked = st.sidebar.button("Optimize TSP Tour", type="primary", use_container_width=True)
+elif variant == "mdhvrptw":
+    num_vehicles = int(st.sidebar.number_input("Initial vehicles", min_value=1, max_value=20, value=rec_vehicles))
+    vehicle_capacity = int(st.sidebar.number_input("Default capacity (units)", min_value=1, max_value=10000, value=rec_capacity))
+    depot_label_map = {
+        f"{delivery_data.addresses[idx] or delivery_data.ids[idx]} ({delivery_data.ids[idx]})": idx
+        for idx in local_depot_indices
+    }
+    try:
+        vehicles = render_fleet_editor(
+            num_vehicles=num_vehicles,
+            default_capacity=vehicle_capacity,
+            depot_labels=depot_label_map,
+            key_prefix="md_fleet",
+        )
+    except ValueError as err:
+        st.error(f"Fleet Configuration Error: {err}")
+        st.stop()
+    solve_clicked = st.button("Optimize Multi-Depot Routes", type="primary", use_container_width=True)
+else:
+    with st.sidebar.form("fleet_config_form"):
+        num_vehicles = int(
+            st.number_input("Fleet size (vehicles)", min_value=1, max_value=20, value=rec_vehicles)
+        )
+        vehicle_capacity = int(
+            st.number_input("Vehicle capacity (units)", min_value=1, max_value=10000, value=rec_capacity)
+        )
+        solve_clicked = st.form_submit_button("Optimize Routes", type="primary", use_container_width=True)
+    vehicles = [
+        VehicleSpec(
+            id=f"Vehicle {v_idx + 1}",
+            capacities=[vehicle_capacity],
+            start_index=0,
+            end_index=0,
+            cost_per_km=float(operating_cost_per_km),
+        )
+        for v_idx in range(num_vehicles)
+    ]
 
-total_fleet_capacity = num_vehicles * vehicle_capacity
-
-# --- Configuration Summary ---
+total_fleet_capacity = sum(v.capacities[0] for v in vehicles)
 country_label = selected_country or "All"
-st.markdown(f"""
+safe_country_label = html.escape(country_label)
+safe_depot_label = html.escape(", ".join(delivery_data.addresses[i] or delivery_data.ids[i] for i in local_depot_indices))
+
+st.markdown(
+    f"""
 <div class="config-summary">
     <div style="font-weight:600; font-size:1.05rem; margin-bottom:0.4rem;">Active Configuration</div>
     <div style="font-size:0.9rem; color:#475569;">
-        <b>Region:</b> {country_label} &nbsp;|&nbsp;
-        <b>Origin:</b> {delivery_data.addresses[0] or delivery_data.ids[0]} &nbsp;|&nbsp;
+        <b>Region:</b> {safe_country_label} &nbsp;|&nbsp;
+        <b>Depot(s):</b> {safe_depot_label} &nbsp;|&nbsp;
         <b>Stops:</b> {total_stops} &nbsp;|&nbsp;
         <b>Total demand:</b> {total_demand}u &nbsp;|&nbsp;
-        <b>Fleet:</b> {num_vehicles} x {vehicle_capacity}u = {total_fleet_capacity}u
+        <b>Fleet Capacity:</b> {len(vehicles)} vehicles ({total_fleet_capacity}u total)
     </div>
 </div>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
-if total_demand > total_fleet_capacity:
+if variant != "tsp" and total_demand > total_fleet_capacity:
     st.warning(
-        f"Fleet capacity ({total_fleet_capacity}u) is below total demand ({total_demand}u). "
+        f"Total fleet capacity ({total_fleet_capacity}u) is below demand ({total_demand}u). "
         "Some stops may be left unassigned."
     )
 
-current_inputs_key = hash(str(active_indices))
-if st.session_state.get("last_inputs_key") != current_inputs_key:
-    st.session_state.solve_clicked = False
-    st.session_state.last_inputs_key = current_inputs_key
+config_token = compute_inputs_signature(
+    {
+        "variant": variant,
+        "filename": filename,
+        "country": selected_country,
+        "active_indices": active_indices,
+        "vehicles": [v.model_dump() for v in vehicles],
+        "time_limit": time_limit,
+        "allow_drops": allow_drops,
+        "circuity": circuity_factor,
+        "speed": avg_speed_kmh,
+    }
+)
+if st.session_state.get("stop_flow_sig") != config_token:
+    st.session_state.stop_flow_ready = False
+    st.session_state.stop_flow_sig = config_token
 
-if solve_button:
-    st.session_state.solve_clicked = True
+if solve_clicked:
+    st.session_state.stop_flow_ready = True
 
-if not st.session_state.get("solve_clicked", False):
-    st.info("Configure parameters in the sidebar, then click Optimize Routes.")
+if not st.session_state.get("stop_flow_ready", False):
+    st.info("Configure fleet parameters, then click Optimize Routes.")
     st.stop()
 
-capacities = [vehicle_capacity] * num_vehicles
-naive_dist_m, naive_order = compute_naive_distance(delivery_data.locations)
+problem = build_problem_from_delivery_data(
+    variant=variant,
+    delivery_data=delivery_data,
+    vehicles=vehicles,
+    circuity_factor=float(circuity_factor),
+    avg_speed_kmh=float(avg_speed_kmh),
+    time_limit_seconds=int(time_limit),
+    allow_drops=bool(allow_drops),
+    soft_tw_penalty=soft_tw_penalty,
+    depot_indices=set(local_depot_indices),
+)
 
-try:
-    with st.spinner("Running OR-Tools solver..."):
-        solution = solve_vrp(
-            locations=delivery_data.locations,
-            demands=delivery_data.demands,
-            vehicle_capacities=capacities,
-            time_limit_seconds=time_limit
-        )
-except VRPSolverError as err:
-    st.error(f"Routing Error: {err}")
-    st.stop()
-
-opt_dist_m = solution.total_distance
-naive_dist_km = naive_dist_m / 1000.0
-opt_dist_km = opt_dist_m / 1000.0
-dist_saved_km = max(0.0, naive_dist_km - opt_dist_km)
-savings_pct = (dist_saved_km / naive_dist_km * 100) if naive_dist_km > 0 else 0.0
-active_vehicles = sum(1 for d in solution.route_distances if d > 0)
-
-impact = compute_supply_chain_impact(naive_dist_km, opt_dist_km)
-
-# --- KPI Cards: Logistics & Fleet Performance ---
-k1, k2, k3, k4 = st.columns(4)
-with k1:
-    st.markdown(f"""
-    <div class="kpi-card">
-        <div class="kpi-label">Naive Sequential Distance</div>
-        <div class="kpi-value">{naive_dist_km:,.1f} km</div>
-    </div>
-    """, unsafe_allow_html=True)
-
-with k2:
-    st.markdown(f"""
-    <div class="kpi-card">
-        <div class="kpi-label">Optimized VRP Distance</div>
-        <div class="kpi-value">{opt_dist_km:,.1f} km</div>
-    </div>
-    """, unsafe_allow_html=True)
-
-with k3:
-    st.markdown(f"""
-    <div class="kpi-card">
-        <div class="kpi-label">Distance Reduction</div>
-        <div class="kpi-value">-{savings_pct:.1f}%</div>
-        <div class="kpi-delta">-{dist_saved_km:,.1f} km saved</div>
-    </div>
-    """, unsafe_allow_html=True)
-
-with k4:
-    st.markdown(f"""
-    <div class="kpi-card">
-        <div class="kpi-label">Fleet Utilization</div>
-        <div class="kpi-value">{active_vehicles} / {num_vehicles}</div>
-        <div style="font-size:0.82rem; color:#64748B; margin-top:0.2rem;">Active Vehicles</div>
-    </div>
-    """, unsafe_allow_html=True)
-
-# --- KPI Cards: Supply Chain & ESG Impact ---
-sc1, sc2, sc3 = st.columns(3)
-with sc1:
-    st.markdown(f"""
-    <div class="kpi-card">
-        <div class="kpi-label">Fuel Saved</div>
-        <div class="kpi-value">{impact.fuel_saved_litres:,.1f} L</div>
-        <div style="font-size:0.82rem; color:#64748B; margin-top:0.2rem;">Est. @ 10.5L/100km</div>
-    </div>
-    """, unsafe_allow_html=True)
-
-with sc2:
-    st.markdown(f"""
-    <div class="kpi-card">
-        <div class="kpi-label">CO2 Emissions Avoided</div>
-        <div class="kpi-value">{impact.co2_emissions_avoided_kg:,.1f} kg</div>
-        <div class="kpi-delta">GHG Protocol Scope 1</div>
-    </div>
-    """, unsafe_allow_html=True)
-
-with sc3:
-    st.markdown(f"""
-    <div class="kpi-card">
-        <div class="kpi-label">Est. Operational Savings</div>
-        <div class="kpi-value">${impact.estimated_cost_saved:,.2f}</div>
-        <div style="font-size:0.82rem; color:#64748B; margin-top:0.2rem;">Fuel & Operating Costs</div>
-    </div>
-    """, unsafe_allow_html=True)
-
-if solution.dropped_nodes:
-    st.error(
-        f"Unassigned stops: {len(solution.dropped_nodes)} locations could not be serviced. "
-        "Increase vehicle capacity or fleet size."
-    )
-
-# --- Map and Details Tabs ---
-tab_opt, tab_naive, tab_details, tab_export = st.tabs([
-    "Optimized Routes", "Naive Baseline", "Route Details", "Export"
-])
-
-lats = [loc[0] for loc in delivery_data.locations]
-lons = [loc[1] for loc in delivery_data.locations]
-center_lat = sum(lats) / len(lats)
-center_lon = sum(lons) / len(lons)
-
-lat_spread = max(lats) - min(lats) if len(lats) > 1 else 0.1
-lon_spread = max(lons) - min(lons) if len(lons) > 1 else 0.1
-bounds = [[min(lats), min(lons)], [max(lats), max(lons)]]
-zoom_start = 13 if (lat_spread < 0.15 and lon_spread < 0.15) else (11 if (lat_spread < 0.5) else 9)
-
-with tab_opt:
-    opt_map = folium.Map(
-        location=[center_lat, center_lon],
-        zoom_start=zoom_start,
-        tiles="OpenStreetMap"
-    )
-
-    depot_lat, depot_lon = delivery_data.locations[0]
-    folium.Marker(
-        [depot_lat, depot_lon],
-        popup=f"<b>Depot</b><br>{delivery_data.addresses[0] or delivery_data.ids[0]}",
-        tooltip="Depot",
-        icon=folium.Icon(color="red", icon="home", prefix="fa")
-    ).add_to(opt_map)
-
-    for vehicle_id, route in enumerate(solution.routes):
-        if len(route) <= 2:
-            continue
-
-        color = ROUTE_COLORS[vehicle_id % len(ROUTE_COLORS)]
-        route_coords = [delivery_data.locations[node] for node in route]
-
-        folium.PolyLine(
-            route_coords,
-            weight=4,
-            color=color,
-            opacity=0.85,
-            tooltip=f"Vehicle {vehicle_id + 1} ({solution.route_distances[vehicle_id] / 1000:,.1f} km)"
-        ).add_to(opt_map)
-
-        for seq_idx, node in enumerate(route[1:-1], start=1):
-            node_id = delivery_data.ids[node]
-            demand = delivery_data.demands[node]
-            lat, lon = delivery_data.locations[node]
-            address_str = delivery_data.addresses[node] or ""
-
-            folium.CircleMarker(
-                location=[lat, lon],
-                radius=6,
-                popup=(
-                    f"<b>Vehicle {vehicle_id + 1}: Stop #{seq_idx}</b><br>"
-                    f"<b>Location:</b> {address_str or node_id}<br>"
-                    f"<b>Demand:</b> {demand} units"
-                ),
-                tooltip=f"Stop #{seq_idx}: {address_str or node_id} ({demand}u)",
-                color=color,
-                fill=True,
-                fillColor=color,
-                fillOpacity=0.9
-            ).add_to(opt_map)
-
-    opt_map.fit_bounds(bounds, padding=(25, 25))
-    st_folium(opt_map, use_container_width=True, height=580, key="opt_map", returned_objects=[])
-
-with tab_naive:
-    naive_map = folium.Map(
-        location=[center_lat, center_lon],
-        zoom_start=zoom_start,
-        tiles="OpenStreetMap"
-    )
-
-    folium.Marker(
-        [depot_lat, depot_lon],
-        popup=f"<b>Depot</b><br>{delivery_data.addresses[0] or delivery_data.ids[0]}",
-        tooltip="Depot",
-        icon=folium.Icon(color="red", icon="home", prefix="fa")
-    ).add_to(naive_map)
-
-    naive_coords = [delivery_data.locations[node] for node in naive_order]
-    folium.PolyLine(
-        naive_coords,
-        weight=2,
-        color="#64748B",
-        dash_array="5, 8",
-        opacity=0.75,
-        tooltip=f"Naive Route ({naive_dist_km:,.1f} km)"
-    ).add_to(naive_map)
-
-    for seq_idx, node in enumerate(naive_order[1:-1], start=1):
-        node_id = delivery_data.ids[node]
-        demand = delivery_data.demands[node]
-        lat, lon = delivery_data.locations[node]
-        address_str = delivery_data.addresses[node] or ""
-
-        folium.CircleMarker(
-            location=[lat, lon],
-            radius=5,
-            popup=f"<b>Naive Stop #{seq_idx}</b><br>Location: {address_str or node_id}<br>Demand: {demand}",
-            tooltip=f"Naive Stop #{seq_idx}: {address_str or node_id}",
-            color="#64748B",
-            fill=True,
-            fillColor="#64748B",
-            fillOpacity=0.7
-        ).add_to(naive_map)
-
-    naive_map.fit_bounds(bounds, padding=(25, 25))
-    st_folium(naive_map, use_container_width=True, height=580, key="naive_map", returned_objects=[])
-
-with tab_details:
-    st.markdown("### Vehicle Itineraries")
-    for vehicle_id, route in enumerate(solution.routes):
-        if len(route) <= 2:
-            st.info(f"**Vehicle {vehicle_id + 1}**: Unused (0 km)")
-            continue
-
-        v_distance_km = solution.route_distances[vehicle_id] / 1000.0
-        v_load = sum(delivery_data.demands[node] for node in route)
-        load_pct = (v_load / vehicle_capacity) * 100
-
-        with st.expander(
-            f"Vehicle {vehicle_id + 1}: {v_distance_km:,.1f} km | "
-            f"Payload: {v_load}/{vehicle_capacity}u ({load_pct:.1f}%)",
-            expanded=(vehicle_id == 0)
-        ):
-            table_rows = []
-            cum_demand = 0
-            for step_idx, node in enumerate(route):
-                stop_label = "Depot (Start)" if step_idx == 0 else (
-                    "Depot (End)" if step_idx == len(route) - 1 else f"Stop #{step_idx}"
-                )
-                d = delivery_data.demands[node]
-                cum_demand += d
-                lat, lon = delivery_data.locations[node]
-                table_rows.append({
-                    "Sequence": stop_label,
-                    "Location": delivery_data.addresses[node] or delivery_data.ids[node],
-                    "Coordinates": f"{lat:.4f}, {lon:.4f}",
-                    "Demand": d,
-                    "Cumulative Load": cum_demand
-                })
-
-            st.dataframe(pd.DataFrame(table_rows), use_container_width=True)
-
-with tab_export:
-    st.markdown("### Export Optimized Routes")
-    export_rows = []
-    for vehicle_id, route in enumerate(solution.routes):
-        if len(route) <= 2:
-            continue
-        for step_idx, node in enumerate(route):
-            lat, lon = delivery_data.locations[node]
-            export_rows.append({
-                "vehicle": vehicle_id + 1,
-                "stop_sequence": step_idx,
-                "location_id": delivery_data.ids[node],
-                "address": delivery_data.addresses[node] or "",
-                "latitude": lat,
-                "longitude": lon,
-                "demand": delivery_data.demands[node]
-            })
-
-    if export_rows:
-        export_df = pd.DataFrame(export_rows)
-        st.dataframe(export_df, use_container_width=True)
-
-        col1, col2 = st.columns(2)
-        with col1:
-            csv_data = export_df.to_csv(index=False).encode("utf-8")
-            st.download_button(
-                label="Download Routes as CSV",
-                data=csv_data,
-                file_name="optimized_routes.csv",
-                mime="text/csv",
-                use_container_width=True
-            )
-        with col2:
-            raw_html = opt_map.get_root().render()
-            print_css = """
-            <style>
-            @media print {
-                @page { size: landscape; margin: 0; }
-                body, html { 
-                    margin: 0 !important; padding: 0 !important; 
-                    width: 100% !important; height: 100% !important; 
-                    overflow: visible !important; 
-                    -webkit-print-color-adjust: exact; 
-                }
-                .folium-map, .leaflet-container { 
-                    position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
-                    width: 100% !important; height: 100% !important; 
-                    border: none !important; margin: 0 !important; padding: 0 !important; 
-                }
-                .leaflet-control-container { display: none !important; }
-            }
-            </style>
-            <script>
-            window.addEventListener('beforeprint', function() {
-                window.dispatchEvent(new Event('resize'));
-            });
-            </script>
-            """
-            map_html = raw_html.replace("</head>", f"{print_css}</head>").encode("utf-8")
-            st.download_button(
-                label="Download Map (HTML)",
-                data=map_html,
-                file_name="optimized_map.html",
-                mime="text/html",
-                use_container_width=True,
-                help="Open this HTML file in your browser to print it as PDF or save as PNG while keeping it interactive!"
-            )
-
-    st.markdown("---")
-    st.markdown("### Solution Summary")
-    summary = {
+_run_and_display(
+    problem=problem,
+    addresses=delivery_data.addresses,
+    ids=delivery_data.ids,
+    depot_indices=local_depot_indices,
+    demands=delivery_data.demands,
+    summary_context={
         "Country": country_label,
-        "Origin Depot": delivery_data.addresses[0] or delivery_data.ids[0],
         "Total Stops": total_stops,
         "Total Demand (units)": total_demand,
-        "Fleet Size": num_vehicles,
-        "Vehicle Capacity (units)": vehicle_capacity,
-        "Naive Distance (km)": f"{naive_dist_km:,.1f}",
-        "Optimized Distance (km)": f"{opt_dist_km:,.1f}",
-        "Distance Saved (km)": f"{dist_saved_km:,.1f}",
-        "Savings (%)": f"{savings_pct:.1f}",
-        "Fuel Saved (Litres)": f"{impact.fuel_saved_litres:,.1f}",
-        "CO2 Avoided (kg)": f"{impact.co2_emissions_avoided_kg:,.1f}",
-        "Est. Cost Saved ($)": f"{impact.estimated_cost_saved:,.2f}",
-        "Active Vehicles": active_vehicles,
-        "Dropped Stops": len(solution.dropped_nodes)
-    }
-    st.json(summary)
+        "Fleet Vehicles": len(vehicles),
+        "Total Capacity (units)": total_fleet_capacity,
+    },
+    compare_baseline=(variant in ("auto", "cvrp", "tsp", "vrptw") and len(local_depot_indices) == 1),
+    naive_depot_index=0,
+)
