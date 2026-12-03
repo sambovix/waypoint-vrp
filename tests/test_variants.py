@@ -12,11 +12,13 @@ from backend.models import (
 )
 from backend.solver import solve_routing
 from frontend.components.export_view import build_standalone_map_html
-from frontend.components.map_view import build_optimized_map
+from frontend.components.map_view import build_optimized_map, build_preview_map
 from frontend.components.state import (
     compute_inputs_signature,
     detect_countries,
     filter_by_country,
+    format_clock,
+    resolve_display_clock_offset,
 )
 
 
@@ -289,8 +291,21 @@ def test_frontend_helpers_and_xss_escaping() -> None:
         depot_indices=[0],
         demands=data.demands,
         tiles="CartoDB voyager",
+        include_alt_layer=False,
     )
     export_html = build_standalone_map_html(export_fmap).decode("utf-8")
     assert "basemaps.cartocdn.com" in export_html
     assert "tile.openstreetmap.org" not in export_html
+
+    preview = build_preview_map(
+        locations=data.locations,
+        addresses=data.addresses,
+        ids=data.ids,
+        depot_indices=[0],
+        demands=data.demands,
+    )
+    assert "<script>alert(1)</script>" not in preview.get_root().render()
+    assert resolve_display_clock_offset(res.routes, has_explicit_tw=False, default_start_seconds=28_800) == 28_800
+    assert resolve_display_clock_offset(res.routes, has_explicit_tw=True, default_start_seconds=28_800) == 0
+    assert format_clock(600, offset_seconds=28_800) == "08:10"
 
