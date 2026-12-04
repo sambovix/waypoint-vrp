@@ -51,10 +51,16 @@ Built by [**Mohamed Abderrahmane AYATI**](https://devaultos.me) | Master's stude
 ### 5. PDPTW (Pickup & Delivery Problem with Time Windows)
 
 ![RouteOptim PDPTW Shipments Dashboard](docs/demo_pdptw.png)
-*Paired shipment dispatch reporting total distance, CO₂ impact, coupled exclusions, and compatibility notes.*
+*All 4 paired orders (`53u` total) dispatched via refrigerated vehicle `V2` (`standard;cold`) in `38.9 km` (`2h 23m`), `$33.05` total operating cost.*
 
-![RouteOptim PDPTW Paired Map](docs/demo_pdptw_map.png)
-*Green `P` (pickup) and blue `D` (delivery) numbered waypoints on the same route alongside black unassigned alert markers when fleet skills/capacity exclude an order.*
+![RouteOptim PDPTW Paired Map](docs/demo_pdptw_map.jpg)
+*Single consolidated route with green pickup (`P`) and orange/blue delivery (`D`) numbered sequence markers across Greater Algiers.*
+
+![RouteOptim PDPTW Route Details](docs/demo_pdptw_details.png)
+*Pickup-before-delivery itinerary (`10:56 → 13:19`) tracking live onboard cargo load (`0 → 12 → 20 → 8 → 0 → 15 → 33 → 18 → 0u`, `82.5%` peak capacity).*
+
+![RouteOptim PDPTW Export](docs/demo_pdptw_export.jpg)
+*Exportable stop schedule (`CSV`), standalone offline-compatible `HTML` map, and `JSON` solver payload.*
 
 ---
 
