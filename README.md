@@ -5,6 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![OR-Tools](https://img.shields.io/badge/Solver-Google%20OR--Tools-orange.svg)](https://developers.google.com/optimization)
 [![Streamlit](https://img.shields.io/badge/Frontend-Streamlit-FF4B4B.svg)](https://streamlit.io/)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-routeoptim.streamlit.app-2563EB.svg)](https://routeoptim.streamlit.app/)
 
 > **RouteOptim** is an open-source decision-support system for last-mile and middle-mile logistics optimization. Powered by **Google OR-Tools**, it solves **TSP**, **CVRP**, **VRPTW**, **MDHVRPTW**, and **PDPTW** instances over a unified domain schema while quantifying fuel savings, Scope 1 CO₂ impact, and operating cost economics.
 
@@ -13,6 +14,8 @@ Built by [**Mohamed Abderrahmane AYATI**](https://devaultos.me) | Master's stude
 ---
 
 ## ✨ Live Demo Preview & Routing Solutions
+
+**Live interactive app:** [routeoptim.streamlit.app](https://routeoptim.streamlit.app/)
 
 ### KPI Dashboard: Logistics & ESG Impact Metrics
 
