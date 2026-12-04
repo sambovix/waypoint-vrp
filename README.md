@@ -12,27 +12,49 @@ Built by [**Mohamed Abderrahmane AYATI**](https://devaultos.me) | Master's stude
 
 ---
 
-## ✨ Live Demo Preview
+## ✨ Live Demo Preview & Routing Solutions
 
 ### KPI Dashboard: Logistics & ESG Impact Metrics
 
 ![RouteOptim KPI Dashboard](docs/demo_kpis.png)
-*Logistics and GHG Protocol Scope 1 cards with road circuity assumptions, fleet utilization, fuel savings, CO₂ reduction, and operating cost impact.*
+*CVRP run across 19 stops in Algiers (`-40.3%` / `-50.5 km` reduction vs. sequential baseline, `5.3 L` fuel saved, `14.2 kg` Scope 1 CO₂ avoided).*
 
-### Optimized Multi-Vehicle Route Map: Algiers, Algeria
+### 1. CVRP (Capacitated Vehicle Routing Problem)
 
-![RouteOptim Optimized Routes Map](docs/demo_full_view.png)
-*Color-coded vehicle routes with numbered stop sequence badges, compact route legend, and interactive schedule tooltips.*
-
-### Naive vs. Optimized Side-by-Side
+![RouteOptim Optimized CVRP Map](docs/demo_full_view.png)
+*Color-coded 3-vehicle dispatch with numbered sequence badges (`1..8`), compact route legend, and per-vehicle payload balance (`90/93u`, `90/93u`, `54/93u`).*
 
 ![Naive Baseline Comparison](docs/demo_naive.png)
-*Sequential single-vehicle routing baseline (when directly comparable) used to quantify distance, fuel, CO₂, and cost savings.*
+*Sequential single-vehicle routing baseline (`125.5 km`) displayed for direct comparison.*
 
-### Route Details: Vehicle Itineraries & Payload Tracking
+![Route Details and Payload Utilization](docs/demo_details.png)
+*Stop-by-stop vehicle itinerary showing ETA, wait, service dwell, departure clock, and payload utilization bar (`96.8%`).*
 
-![Route Details](docs/demo_details.png)
-*Stop-by-stop vehicle itinerary with ETA/wait/service/departure timing, payload utilization bars, and unassigned task diagnostics.*
+### 2. TSP (Travelling Salesman Problem)
+
+![RouteOptim TSP Single-Vehicle Tour](docs/demo_tsp.png)
+*Capacity-unconstrained single-vehicle shortest tour covering all 19 Algiers stops in `58.0 km` (`-53.7%` vs. sequential baseline), supporting both closed and open tours.*
+
+### 3. VRPTW (Vehicle Routing with Time Windows)
+
+![RouteOptim VRPTW Dispatch](docs/demo_vrptw.png)
+*Temporal routing dimension honoring single or multiple customer time windows, service dwell times, vehicle shifts, and mandatory driver breaks.*
+
+### 4. MDHVRPTW (Multi-Depot Heterogeneous Fleet VRPTW)
+
+![RouteOptim MDHVRPTW Fleet Editor and KPIs](docs/demo_mdhvrptw.png)
+*Interactive heterogeneous fleet editor configuring per-vehicle origin/return depots, capacities, shift windows, skills, fixed costs, and cost per km.*
+
+![RouteOptim MDHVRPTW Multi-Depot Map](docs/demo_mdhvrptw_map.png)
+*Two-depot Algiers dispatch (`Place des Martyrs` + `Bab El Oued`) routing 3 vehicles across 18 stops.*
+
+### 5. PDPTW (Pickup & Delivery Problem with Time Windows)
+
+![RouteOptim PDPTW Shipments Dashboard](docs/demo_pdptw.png)
+*Paired shipment dispatch reporting total distance, CO₂ impact, coupled exclusions, and compatibility notes.*
+
+![RouteOptim PDPTW Paired Map](docs/demo_pdptw_map.png)
+*Green `P` (pickup) and blue `D` (delivery) numbered waypoints on the same route alongside black unassigned alert markers when fleet skills/capacity exclude an order.*
 
 ---
 
@@ -92,6 +114,7 @@ waypoint-vrp/
 ├── tests/                    # Automated pytest unit & integration suite (31 tests)
 ├── docs/                     # Screenshots & visual assets
 ├── .github/workflows/ci.yml  # GitHub Actions CI pipeline
+├── .streamlit/config.toml    # Explicit light theme configuration
 ├── Dockerfile                # Hardened non-root container image
 ├── requirements.txt          # Runtime dependencies
 ├── requirements-dev.txt      # Lint, type-check, and test dependencies
@@ -223,7 +246,7 @@ The default impact calculation assumes standard light commercial vehicle paramet
 |---|---|---|
 | Fuel consumption | 10.5 L/100km | Industry average for LCVs |
 | CO₂ emission factor | 2.68 kg CO₂/L | GHG Protocol diesel standard |
-| Operating cost | $0.85/km | Fuel + maintenance + driver |
+| Operating cost | $0.85/km (auto-converted to `€` / `DZD`) | Reference FX: `1 $ = 0.92 € = 135 DZD` |
 
 These can be adjusted in [`backend/analytics.py`](backend/analytics.py) by modifying the `compute_supply_chain_impact()` function parameters.
 

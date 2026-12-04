@@ -13,6 +13,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY backend ./backend
 COPY frontend ./frontend
 COPY data ./data
+COPY .streamlit ./.streamlit
 
 RUN chown -R routeoptim:routeoptim /app
 USER routeoptim
