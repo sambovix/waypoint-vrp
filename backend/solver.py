@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
 from typing import Dict, FrozenSet, List, Literal, Optional, Sequence, Tuple
 
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
@@ -14,6 +14,7 @@ from backend.models import (
     RouteStop,
     RoutingProblem,
     RoutingResult,
+    StopKind,
     TimeWindow,
     VehicleSpec,
 )
@@ -324,7 +325,7 @@ def _node_travel_seconds(
     base_seconds = graph.duration_matrix_s[src.location_index][dst.location_index]
     if speed_factor == 1.0:
         return base_seconds
-    return int(round(base_seconds / speed_factor))
+    return round(base_seconds / speed_factor)
 
 
 def _configure_costs(
@@ -347,13 +348,13 @@ def _configure_costs(
                 if not use_monetary_costs:
                     return dist_m
                 rate = cost_per_km if cost_per_km is not None else 1.0
-                return int(round(dist_m * rate))
+                return round(dist_m * rate)
             return cost_cb
 
         cb_idx = routing.RegisterTransitCallback(_make_cost_cb(vehicle.cost_per_km))
         routing.SetArcCostEvaluatorOfVehicle(cb_idx, v_idx)
         if use_monetary_costs and vehicle.fixed_cost > 0.0:
-            routing.SetFixedCostOfVehicle(int(round(vehicle.fixed_cost * COST_SCALE)), v_idx)
+            routing.SetFixedCostOfVehicle(round(vehicle.fixed_cost * COST_SCALE), v_idx)
 
     return use_monetary_costs
 
@@ -634,7 +635,7 @@ def _configure_disjunctions(
         max_rate = max(
             (v.cost_per_km if v.cost_per_km is not None else 1.0) for v in problem.vehicles
         )
-        max_arc_cost = int(round(max_arc_cost * max_rate))
+        max_arc_cost = round(max_arc_cost * max_rate)
     floor_penalty = max(100_000, max_arc_cost * 10)
 
     for node_idx in graph.job_node_indices:
@@ -807,12 +808,15 @@ def _extract_routing_result(
                 prev_node_idx = node_sequence[pos - 1]
                 route_distance_m += _node_distance_m(graph, prev_node_idx, node_idx)
 
+            stop_kind: StopKind
             if pos == 0:
                 stop_kind = "start"
             elif pos == len(node_sequence) - 1:
                 stop_kind = "end"
-            elif node.kind in ("pickup", "delivery"):
-                stop_kind = node.kind
+            elif node.kind == "pickup":
+                stop_kind = "pickup"
+            elif node.kind == "delivery":
+                stop_kind = "delivery"
             else:
                 stop_kind = "job"
 
@@ -874,8 +878,7 @@ def _extract_routing_result(
                                 + node.shipment_delta[k_idx]
                             )
                     cum_loads.append(load_val)
-                    if load_val > peak_loads[k_idx]:
-                        peak_loads[k_idx] = load_val
+                    peak_loads[k_idx] = max(peak_loads[k_idx], load_val)
             else:
                 cum_loads = [0] * num_metrics
 
@@ -937,12 +940,15 @@ def _extract_routing_result(
 
     for p_node, _ in graph.shipment_node_pairs:
         node = graph.nodes[p_node]
-        if node.shipment_group not in visited_shipment_groups and node.entity_id is not None:
-            if node.entity_id not in unassigned_reasons:
-                dropped_ids.append(node.entity_id)
-                unassigned_reasons[node.entity_id] = (
-                    "Paired shipment excluded due to capacity or time-window constraints."
-                )
+        if (
+            node.shipment_group not in visited_shipment_groups
+            and node.entity_id is not None
+            and node.entity_id not in unassigned_reasons
+        ):
+            dropped_ids.append(node.entity_id)
+            unassigned_reasons[node.entity_id] = (
+                "Paired shipment excluded due to capacity or time-window constraints."
+            )
 
     total_distance_m = sum(r.distance_m for r in routes)
     total_duration_seconds = sum(r.duration_seconds for r in routes)

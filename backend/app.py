@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from typing import Dict, List
+from typing import Annotated, Dict, List
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 
-from backend.data_loader import DataLoadError, MAX_CSV_BYTES, load_csv
+from backend.data_loader import MAX_CSV_BYTES, DataLoadError, load_csv
 from backend.models import RoutingProblem, RoutingResult
 from backend.solver import VRPSolverError, solve_routing, solve_vrp
 
@@ -20,10 +20,10 @@ class VRPSolutionResponse(BaseModel):
 
 @app.post("/solve", response_model=VRPSolutionResponse)
 def solve_vrp_endpoint(
-    file: UploadFile = File(...),
-    vehicle_capacity: int = Form(50, ge=1, le=1_000_000),
-    num_vehicles: int = Form(3, ge=1, le=200),
-    time_limit_seconds: int = Form(10, ge=1, le=120),
+    file: Annotated[UploadFile, File(...)],
+    vehicle_capacity: Annotated[int, Form(ge=1, le=1_000_000)] = 50,
+    num_vehicles: Annotated[int, Form(ge=1, le=200)] = 3,
+    time_limit_seconds: Annotated[int, Form(ge=1, le=120)] = 10,
 ) -> VRPSolutionResponse:
     """Solve a Capacitated VRP from an uploaded CSV file."""
     content = file.file.read(MAX_CSV_BYTES + 1)
@@ -36,7 +36,7 @@ def solve_vrp_endpoint(
     try:
         data = load_csv(content, file.filename or "upload.csv")
     except DataLoadError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     capacities = [vehicle_capacity] * num_vehicles
 
@@ -48,7 +48,7 @@ def solve_vrp_endpoint(
             time_limit_seconds=time_limit_seconds,
         )
     except VRPSolverError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     return VRPSolutionResponse(
         total_distance=solution.total_distance,
@@ -63,7 +63,7 @@ def optimize_routing_endpoint(problem: RoutingProblem) -> RoutingResult:
     try:
         return solve_routing(problem)
     except VRPSolverError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/health")

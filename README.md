@@ -119,7 +119,8 @@ waypoint-vrp/
 │   └── sample_deliveries.csv # Multi-country benchmark (96 stops across 10 countries)
 ├── tests/                    # Automated pytest unit & integration suite (31 tests)
 ├── docs/                     # Screenshots & visual assets
-├── .github/workflows/ci.yml  # GitHub Actions CI pipeline
+├── .github/workflows/ci.yml  # GitHub Actions CI pipeline (ruff, mypy, pytest, docker)
+├── pyproject.toml            # Ruff and mypy configuration
 ├── .streamlit/config.toml    # Explicit light theme configuration
 ├── Dockerfile                # Hardened non-root container image
 ├── requirements.txt          # Runtime dependencies

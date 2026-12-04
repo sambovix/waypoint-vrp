@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from datetime import time as dt_time
 import html
-from pathlib import Path
 import sys
+from datetime import time as dt_time
+from pathlib import Path
 from typing import Dict, List, Optional
 
 sys.path.append(str(Path(__file__).parent.parent))

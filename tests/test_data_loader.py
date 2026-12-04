@@ -1,6 +1,8 @@
 from types import SimpleNamespace
+
 import pytest
 
+from backend import data_loader
 from backend.data_loader import (
     DataLoadError,
     DeliveryData,
@@ -8,7 +10,6 @@ from backend.data_loader import (
     load_csv,
     load_shipments_csv,
 )
-import backend.data_loader as data_loader
 
 
 def test_load_valid_csv() -> None:

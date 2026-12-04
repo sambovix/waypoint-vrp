@@ -21,6 +21,7 @@ tests
 *.md
 *.png
 requirements-dev.txt
+pyproject.toml
 AGENTS.md
 implementation_plan.md
 walkthrough.md

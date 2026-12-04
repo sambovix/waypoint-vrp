@@ -42,7 +42,7 @@ def build_distance_matrix(
 
     for i in range(size):
         for j in range(i + 1, size):
-            dist_m = int(round(haversine(locations[i], locations[j]) * 1_000 * circuity_factor))
+            dist_m = round(haversine(locations[i], locations[j]) * 1_000 * circuity_factor)
             matrix[i][j] = dist_m
             matrix[j][i] = dist_m
 
@@ -72,6 +72,6 @@ def build_duration_matrix(
             dist_m = distance_matrix_m[i][j]
             if dist_m < 0:
                 raise ValueError("distance_matrix_m cannot contain negative entries.")
-            durations[i][j] = int(round(dist_m / speed_mps))
+            durations[i][j] = round(dist_m / speed_mps)
 
     return durations

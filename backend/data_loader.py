@@ -73,10 +73,10 @@ def _read_csv_rows(
 
     try:
         text = file_content.decode("utf-8-sig")
-    except UnicodeDecodeError:
+    except UnicodeDecodeError as exc:
         raise DataLoadError(
             f"Cannot decode '{filename}'. Please upload a UTF-8 encoded CSV file."
-        )
+        ) from exc
 
     reader = csv.DictReader(io.StringIO(text))
     if reader.fieldnames is None:
@@ -120,10 +120,10 @@ def _parse_time_value(
             hours = int(parts[0])
             minutes = int(parts[1])
             seconds = int(parts[2]) if len(parts) == 3 else 0
-        except ValueError:
+        except ValueError as exc:
             raise DataLoadError(
                 f"Row {row_num} (id={row_id}): invalid time '{raw_value}' in '{column_name}'."
-            )
+            ) from exc
         if hours < 0 or not (0 <= minutes < 60) or not (0 <= seconds < 60):
             raise DataLoadError(
                 f"Row {row_num} (id={row_id}): out-of-range time '{raw_value}' in '{column_name}'."
@@ -132,10 +132,10 @@ def _parse_time_value(
     else:
         try:
             minutes_val = int(raw_value)
-        except ValueError:
+        except ValueError as exc:
             raise DataLoadError(
                 f"Row {row_num} (id={row_id}): '{column_name}' must be HH:MM or integer minutes."
-            )
+            ) from exc
         if minutes_val < 0:
             raise DataLoadError(
                 f"Row {row_num} (id={row_id}): '{column_name}' cannot be negative."
@@ -184,15 +184,15 @@ def _parse_optional_service_seconds(
         return 0
     try:
         minutes_val = float(raw_value)
-    except ValueError:
+    except ValueError as exc:
         raise DataLoadError(
             f"Row {row_num} (id={row_id}): '{column_name}' must be a non-negative number."
-        )
+        ) from exc
     if not math.isfinite(minutes_val) or minutes_val < 0.0:
         raise DataLoadError(
             f"Row {row_num} (id={row_id}): '{column_name}' cannot be negative."
         )
-    return int(round(minutes_val * 60.0))
+    return round(minutes_val * 60.0)
 
 
 def _parse_optional_priority(raw_value: str, row_num: int, row_id: str) -> int:
@@ -200,10 +200,10 @@ def _parse_optional_priority(raw_value: str, row_num: int, row_id: str) -> int:
         return 100
     try:
         priority = int(raw_value)
-    except ValueError:
+    except ValueError as exc:
         raise DataLoadError(
             f"Row {row_num} (id={row_id}): 'priority' must be an integer."
-        )
+        ) from exc
     if not (1 <= priority <= 10_000):
         raise DataLoadError(
             f"Row {row_num} (id={row_id}): 'priority' must be between 1 and 10000."
@@ -260,10 +260,10 @@ def load_csv(
 
         try:
             demand = int(clean["demand"])
-        except (KeyError, ValueError):
+        except (KeyError, ValueError) as exc:
             raise DataLoadError(
                 f"Row {row_num} (id={row_id}): 'demand' must be an integer."
-            )
+            ) from exc
         if demand < 0:
             raise DataLoadError(
                 f"Row {row_num} (id={row_id}): 'demand' cannot be negative ({demand})."
@@ -356,10 +356,10 @@ def load_shipments_csv(
 
         try:
             amount = int(clean["amount"])
-        except (KeyError, ValueError):
+        except (KeyError, ValueError) as exc:
             raise DataLoadError(
                 f"Row {row_num} (id={row_id}): 'amount' must be an integer."
-            )
+            ) from exc
         if amount < 0:
             raise DataLoadError(
                 f"Row {row_num} (id={row_id}): 'amount' cannot be negative ({amount})."
@@ -470,10 +470,10 @@ def _try_parse_coordinates(
     try:
         lat = float(raw_lat)
         lon = float(raw_lon)
-    except ValueError:
+    except ValueError as exc:
         raise DataLoadError(
             f"Row {row_num} (id={row_id}): '{lat_col}' and '{lon_col}' must be valid numbers."
-        )
+        ) from exc
 
     if not (math.isfinite(lat) and math.isfinite(lon)):
         raise DataLoadError(
@@ -502,7 +502,7 @@ def _geocode_address(
     except (GeocoderTimedOut, GeocoderUnavailable) as exc:
         raise DataLoadError(
             f"Row {row_num} (id={row_id}): geocoding failed for '{address}': {exc}"
-        )
+        ) from exc
 
     if location is None:
         raise DataLoadError(

@@ -12,10 +12,8 @@ from backend.models import (
     RoutingProblem,
     ShipmentPair,
     ShipmentStep,
-    TimeWindow,
     VehicleSpec,
 )
-
 
 CURRENCY_RATES_FROM_USD: dict[str, float] = {
     "$": 1.0,

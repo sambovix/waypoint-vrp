@@ -47,11 +47,11 @@ def test_distance_circuity_and_duration_matrix() -> None:
     road = build_distance_matrix(locations, circuity_factor=1.3)
 
     assert road[0][1] > straight[0][1]
-    assert abs(road[0][1] - int(round(straight[0][1] * 1.3))) <= 1
+    assert abs(road[0][1] - round(straight[0][1] * 1.3)) <= 1
 
     durations = build_duration_matrix(road, avg_speed_kmh=36.0)
     assert durations[0][0] == 0
-    assert durations[0][1] == int(round(road[0][1] / 10.0))
+    assert durations[0][1] == round(road[0][1] / 10.0)
 
     with pytest.raises(ValueError, match="circuity_factor"):
         build_distance_matrix(locations, circuity_factor=0.9)
