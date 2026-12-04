@@ -37,9 +37,11 @@ from frontend.components.metrics_view import (
     render_route_legend,
 )
 from frontend.components.state import (
+    CURRENCY_RATES_FROM_USD,
     build_problem_from_delivery_data,
     build_problem_from_shipments,
     compute_inputs_signature,
+    convert_currency,
     detect_countries,
     filter_by_country,
     format_clock,
@@ -91,7 +93,7 @@ st.markdown(
     }
 
     .block-container {
-        padding-top: 1.5rem;
+        padding-top: 4rem;
         padding-bottom: 2.5rem;
     }
 
@@ -328,14 +330,28 @@ with st.sidebar.expander("Supply Chain & Cost Parameters", expanded=False):
         value=2.68,
         step=0.05,
     )
-    operating_cost_per_km = st.number_input(
-        "Marginal cost per km",
-        min_value=0.05,
-        max_value=50.0,
-        value=0.85,
-        step=0.05,
-    )
     currency = st.selectbox("Currency", options=["$", "€", "DZD"], index=0)
+    prev_currency = st.session_state.get("prev_currency", "$")
+    if "marginal_cost_per_km" not in st.session_state:
+        st.session_state.marginal_cost_per_km = 0.85
+    if prev_currency != currency:
+        st.session_state.marginal_cost_per_km = round(
+            convert_currency(float(st.session_state.marginal_cost_per_km), prev_currency, currency),
+            2,
+        )
+        st.session_state.prev_currency = currency
+
+    operating_cost_per_km = st.number_input(
+        f"Marginal cost per km ({currency})",
+        min_value=0.05,
+        max_value=100_000.0,
+        step=5.0 if currency == "DZD" else 0.05,
+        key="marginal_cost_per_km",
+    )
+    eur_to_dzd = CURRENCY_RATES_FROM_USD["DZD"] / CURRENCY_RATES_FROM_USD["€"]
+    st.caption(
+        f"Ref FX: 1 $ = {CURRENCY_RATES_FROM_USD['€']:.2f} € = {CURRENCY_RATES_FROM_USD['DZD']:.0f} DZD (1 € ≈ {eur_to_dzd:.2f} DZD)"
+    )
 
 with st.sidebar.expander("Solver Controls", expanded=False):
     time_limit = st.slider("Solver time budget (seconds)", min_value=1, max_value=60, value=10)
@@ -372,7 +388,7 @@ def _render_pre_solve_preview(
         st_folium(
             preview_map,
             use_container_width=True,
-            height=460,
+            height=580,
             key="preview_map",
             returned_objects=[],
         )
@@ -522,7 +538,7 @@ def _run_and_display(
 
     with tab_objs[0]:
         render_route_legend(result=result, vehicle_capacities=cap_by_vehicle)
-        st_folium(opt_map, use_container_width=True, height=580, key="opt_map", returned_objects=[])
+        st_folium(opt_map, use_container_width=True, height=720, key="opt_map", returned_objects=[])
 
     if impact.baseline_comparable and naive_order:
         with tab_objs[1]:
@@ -535,7 +551,7 @@ def _run_and_display(
                 depot_index=naive_depot_index,
                 demands=demands,
             )
-            st_folium(naive_map, use_container_width=True, height=580, key="naive_map", returned_objects=[])
+            st_folium(naive_map, use_container_width=True, height=720, key="naive_map", returned_objects=[])
         details_tab, export_tab = tab_objs[2], tab_objs[3]
     else:
         details_tab, export_tab = tab_objs[1], tab_objs[2]
@@ -583,6 +599,8 @@ if variant == "pdptw":
             default_capacity=pdp_cap,
             depot_labels={"Central Hub": 0},
             key_prefix="pdp_fleet",
+            currency=currency,
+            default_cost_per_km=float(operating_cost_per_km),
         )
     except ValueError as err:
         st.error(f"Fleet Configuration Error: {err}")
@@ -790,6 +808,8 @@ elif variant == "mdhvrptw":
             default_capacity=vehicle_capacity,
             depot_labels=depot_label_map,
             key_prefix="md_fleet",
+            currency=currency,
+            default_cost_per_km=float(operating_cost_per_km),
         )
     except ValueError as err:
         st.error(f"Fleet Configuration Error: {err}")

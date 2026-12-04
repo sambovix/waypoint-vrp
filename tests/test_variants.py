@@ -20,9 +20,11 @@ from frontend.components.map_view import (
 )
 from frontend.components.state import (
     compute_inputs_signature,
+    convert_currency,
     detect_countries,
     filter_by_country,
     format_clock,
+    format_money,
     resolve_display_clock_offset,
 )
 
@@ -315,4 +317,8 @@ def test_frontend_helpers_and_xss_escaping() -> None:
     assert resolve_display_clock_offset(res.routes, has_explicit_tw=False, default_start_seconds=28_800) == 28_800
     assert resolve_display_clock_offset(res.routes, has_explicit_tw=True, default_start_seconds=28_800) == 0
     assert format_clock(600, offset_seconds=28_800) == "08:10"
+    assert round(convert_currency(0.85, "$", "DZD"), 2) == 114.75
+    assert round(convert_currency(100.0, "€", "DZD"), 2) == round(100.0 / 0.92 * 135.0, 2)
+    assert format_money(114.75, "DZD") == "114.75 DZD"
+    assert format_money(12.5, "€") == "€12.50"
 

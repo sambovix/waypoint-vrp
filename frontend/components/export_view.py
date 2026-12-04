@@ -8,7 +8,7 @@ import streamlit as st
 
 from backend.analytics import SupplyChainImpact
 from backend.models import RoutingResult
-from frontend.components.state import format_clock
+from frontend.components.state import format_clock, format_money
 
 
 def build_standalone_map_html(export_map: folium.Map) -> bytes:
@@ -134,7 +134,7 @@ def render_export_tab(
         "Optimized Distance (km)": f"{result.total_distance_m / 1000.0:,.1f}",
         "Total Fuel (Litres)": f"{impact.total_fuel_litres:,.1f}",
         "Total CO2 (kg)": f"{impact.total_co2_kg:,.1f}",
-        f"Total Cost ({impact.currency})": f"{impact.total_operating_cost:,.2f}",
+        f"Total Cost ({impact.currency})": format_money(impact.total_operating_cost, impact.currency),
         "Baseline Comparable": impact.baseline_comparable,
         "Distance Saved (km)": f"{impact.distance_saved_km:,.1f}",
         "CO2 Avoided (kg)": f"{impact.co2_emissions_avoided_kg:,.1f}",

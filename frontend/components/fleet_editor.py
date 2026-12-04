@@ -6,13 +6,14 @@ import pandas as pd
 import streamlit as st
 
 from backend.models import TimeWindow, VehicleSpec
-from frontend.components.state import parse_hhmm
+from frontend.components.state import convert_currency, parse_hhmm
 
 
 def build_default_fleet_df(
     num_vehicles: int,
     default_capacity: int,
     depot_options: List[str],
+    default_cost_per_km: float = 0.85,
     allow_open_end: bool = False,
 ) -> pd.DataFrame:
     """Create initial heterogeneous fleet rows for interactive editing."""
@@ -30,7 +31,7 @@ def build_default_fleet_df(
                 "shift_end": "18:00",
                 "skills": "standard",
                 "fixed_cost": 0.0,
-                "cost_per_km": 0.85,
+                "cost_per_km": round(default_cost_per_km, 2),
                 "speed_factor": 1.0,
             }
         )
@@ -42,6 +43,8 @@ def render_fleet_editor(
     default_capacity: int,
     depot_labels: Dict[str, int],
     key_prefix: str = "fleet",
+    currency: str = "$",
+    default_cost_per_km: float = 0.85,
 ) -> List[VehicleSpec]:
     """Render interactive fleet table and convert rows into validated VehicleSpec objects."""
     depot_names = list(depot_labels.keys())
@@ -53,16 +56,39 @@ def render_fleet_editor(
     )
 
     signature = (num_vehicles, default_capacity, tuple(depot_names), key_prefix)
+    df_key = f"{key_prefix}_df"
+    curr_key = f"{key_prefix}_currency"
+
     if st.session_state.get(f"{key_prefix}_sig") != signature:
-        st.session_state[f"{key_prefix}_df"] = build_default_fleet_df(
+        st.session_state[df_key] = build_default_fleet_df(
             num_vehicles=num_vehicles,
             default_capacity=default_capacity,
             depot_options=depot_names,
+            default_cost_per_km=default_cost_per_km,
         )
         st.session_state[f"{key_prefix}_sig"] = signature
+        st.session_state[curr_key] = currency
+    elif st.session_state.get(curr_key, currency) != currency and df_key in st.session_state:
+        prev_curr = st.session_state[curr_key]
+        df = st.session_state[df_key].copy()
+        if "fixed_cost" in df.columns:
+            df["fixed_cost"] = df["fixed_cost"].apply(
+                lambda x: round(convert_currency(float(x or 0.0), prev_curr, currency), 2)
+            )
+        if "cost_per_km" in df.columns:
+            df["cost_per_km"] = df["cost_per_km"].apply(
+                lambda x: round(convert_currency(float(x or 0.0), prev_curr, currency), 2)
+                if pd.notna(x)
+                else x
+            )
+        st.session_state[df_key] = df
+        st.session_state[curr_key] = currency
+
+    cost_step = 100.0 if currency == "DZD" else 5.0
+    km_step = 5.0 if currency == "DZD" else 0.05
 
     edited_df = st.data_editor(
-        st.session_state[f"{key_prefix}_df"],
+        st.session_state[df_key],
         num_rows="dynamic",
         use_container_width=True,
         column_config={
@@ -82,16 +108,16 @@ def render_fleet_editor(
                 "Skills (;-separated)", help="Example: standard;cold"
             ),
             "fixed_cost": st.column_config.NumberColumn(
-                "Fixed Cost", min_value=0.0, step=5.0, format="%.2f"
+                f"Fixed Cost ({currency})", min_value=0.0, step=cost_step, format="%.2f"
             ),
             "cost_per_km": st.column_config.NumberColumn(
-                "Cost / km", min_value=0.0, step=0.05, format="%.2f"
+                f"Cost / km ({currency})", min_value=0.0, step=km_step, format="%.2f"
             ),
             "speed_factor": st.column_config.NumberColumn(
                 "Speed Factor", min_value=0.2, max_value=3.0, step=0.1, format="%.2f"
             ),
         },
-        key=f"{key_prefix}_editor",
+        key=f"{key_prefix}_editor_{currency}",
     )
 
     if edited_df.empty:

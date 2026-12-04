@@ -9,7 +9,7 @@ import streamlit as st
 from backend.analytics import SupplyChainImpact
 from backend.models import RoutingResult
 from frontend.components.map_view import ROUTE_COLORS
-from frontend.components.state import format_clock, format_duration
+from frontend.components.state import format_clock, format_duration, format_money
 
 
 def render_kpi_dashboard(
@@ -25,7 +25,6 @@ def render_kpi_dashboard(
         1 for route in result.routes if any(s.kind in ("job", "pickup", "delivery") for s in route.stops)
     )
     total_vehicles = len(result.routes)
-    curr = html.escape(impact.currency)
     variant_badge = html.escape(result.variant_resolved.upper())
 
     k1, k2, k3, k4 = st.columns(4)
@@ -143,17 +142,18 @@ def render_kpi_dashboard(
 
     with sc3:
         cost_primary = (
-            f"{curr}{impact.estimated_cost_saved:,.2f} saved"
+            f"{html.escape(format_money(impact.estimated_cost_saved, impact.currency))} saved"
             if impact.baseline_comparable
-            else f"{curr}{impact.total_operating_cost:,.2f} total"
+            else f"{html.escape(format_money(impact.total_operating_cost, impact.currency))} total"
         )
         cost_cls = "kpi-sub kpi-sub-pos" if impact.baseline_comparable and impact.estimated_cost_saved > 0 else "kpi-sub"
+        total_op_str = html.escape(format_money(impact.total_operating_cost, impact.currency))
         st.markdown(
             f"""
             <div class="kpi-card">
                 <div class="kpi-label">Operating Cost</div>
                 <div class="kpi-value">{cost_primary}</div>
-                <div class="{cost_cls}">Total operating: {curr}{impact.total_operating_cost:,.2f}</div>
+                <div class="{cost_cls}">Total operating: {total_op_str}</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -229,7 +229,7 @@ def render_route_details(
             f"{len(task_stops)} stops | Load: {peak_load}/{cap}u ({load_pct:.1f}%)"
         )
         if schedule.cost > 0:
-            header += f" | Cost: {currency}{schedule.cost:,.2f}"
+            header += f" | Cost: {format_money(schedule.cost, currency)}"
 
         with st.expander(header, expanded=(idx == 0)):
             if cap > 0:

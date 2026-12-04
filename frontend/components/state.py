@@ -17,6 +17,29 @@ from backend.models import (
 )
 
 
+CURRENCY_RATES_FROM_USD: dict[str, float] = {
+    "$": 1.0,
+    "€": 0.92,
+    "DZD": 135.0,
+}
+
+
+def convert_currency(amount: float, from_currency: str, to_currency: str) -> float:
+    """Convert monetary values between $, €, and DZD using reference USD rates."""
+    if from_currency == to_currency:
+        return amount
+    src_rate = CURRENCY_RATES_FROM_USD.get(from_currency, 1.0)
+    dst_rate = CURRENCY_RATES_FROM_USD.get(to_currency, 1.0)
+    return (amount / src_rate) * dst_rate
+
+
+def format_money(amount: float, currency: str) -> str:
+    """Format currency values cleanly with currency-appropriate symbol placement."""
+    if currency == "DZD":
+        return f"{amount:,.2f} DZD"
+    return f"{currency}{amount:,.2f}"
+
+
 def detect_countries(data: DeliveryData) -> List[str]:
     """Extract sorted unique country labels from loaded delivery data."""
     seen: set[str] = set()
